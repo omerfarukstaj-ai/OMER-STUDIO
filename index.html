@@ -33,6 +33,10 @@
                     <span>▧</span> Medyalarım
                 </button>
 
+                <button class="menu-item" data-tab="resizer">
+                    <span>▣</span> Fotoğraf Boyutlandırıcı
+                </button>
+
                 <button class="menu-item" data-tab="projects">
                     <span>▤</span> Projelerim
                 </button>
@@ -124,6 +128,41 @@
                     </div>
                 </div>
 
+            </section>
+
+            <!-- PHOTO RESIZER -->
+            <section class="tool-page" id="resizer-page" hidden>
+                <div class="tool-heading">
+                    <h2>Fotoğraf Boyutlandırıcı</h2>
+                    <p>Fotoğrafını istediğin ölçüye ortalayarak dönüştür.</p>
+                </div>
+                <div class="resizer-layout">
+                    <div class="resizer-controls">
+                        <h3>Boyut ayarları</h3>
+                        <label for="preset-size">Hazır ölçüler</label>
+                        <select id="preset-size">
+                            <option value="custom">Özel ölçü</option>
+                            <option value="1080x1080">1080 × 1080 - Kare</option>
+                            <option value="1920x1080">1920 × 1080 - Yatay</option>
+                            <option value="1080x1920">1080 × 1920 - Dikey</option>
+                            <option value="1280x720">1280 × 720 - HD</option>
+                        </select>
+                        <div class="dimension-fields">
+                            <div><label for="resize-width">Genişlik (px)</label><input id="resize-width" type="number" min="1" max="12000" value="1080"></div>
+                            <div><label for="resize-height">Yükseklik (px)</label><input id="resize-height" type="number" min="1" max="12000" value="1080"></div>
+                        </div>
+                        <label for="resize-format">Dosya formatı</label>
+                        <select id="resize-format"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option></select>
+                        <button class="tool-upload-btn" id="resize-upload-btn">Fotoğraf seç</button>
+                        <input type="file" id="resize-input" accept="image/*" hidden>
+                        <button class="export-btn resize-download-btn" id="resize-download-btn" disabled>Boyutlandır ve indir</button>
+                        <p class="resize-status" id="resize-status">Önce bir fotoğraf seç.</p>
+                    </div>
+                    <div class="resizer-preview-panel">
+                        <div class="resizer-preview" id="resizer-preview"><span>Fotoğraf önizlemesi burada görünecek.</span></div>
+                        <div class="resizer-dimensions" id="resizer-dimensions">1080 × 1080 px</div>
+                    </div>
+                </div>
             </section>
 
             <!-- TIMELINE -->
