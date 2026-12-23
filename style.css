@@ -585,3 +585,18 @@ button {
     .preview-area { height: 50vh; }
     .media-panel { max-height: 220px; overflow-y: auto; }
 }
+
+/* Sayfalar, panel ve zaman çizelgesi */
+.editor { grid-template-columns: 200px minmax(250px, 1fr) 270px; }
+.tool-form details { display: grid; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.tool-form summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.tool-form details > label, .tool-form details > .row, .tool-form details > button { margin-top: 10px; }
+.tool-form label.row { display: flex; }
+.tool-form input[type=checkbox] { width: auto; }
+.media-item .del { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; }
+.timeline-content { display: block; padding: 8px 12px; overflow: auto; }
+#t-seek { width: 100%; }
+.clips { display: flex; gap: 4px; overflow-x: auto; min-height: 48px; align-items: center; font-size: 11px; }
+.clip { flex: none; height: 44px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: #2a2640; color: #fff; border: 1px solid var(--border); border-radius: 6px; cursor: grab; }
+.clip.selected { border-color: var(--accent); }
+@media (max-width: 1000px) { .editor { grid-template-columns: minmax(0, 1fr); } }

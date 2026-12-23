@@ -44,10 +44,14 @@ function photoTools(media) {
     const img = new Image(), canvas = document.createElement("canvas");
     let turn = 0, flipX = 1, flipY = 1;
     previewArea.replaceChildren(canvas);
-    tools(colorControls() +
-        `<div class="row"><button id="t-rot">Döndür</button><button id="t-fx">Yatay çevir</button><button id="t-fy">Dikey çevir</button></div>
-        <label>Yazı<input type="text" id="t-text"></label><label>Yazı rengi<input type="color" id="t-color" value="#ffffff"></label>` +
-        range("t-size", "Yazı boyutu", 2, 25, 8) + range("t-y", "Yazı yüksekliği", 5, 95, 85) +
+    const work = document.createElement("canvas");
+    tools("<details open><summary>Renk ve filtre</summary>" + colorControls() + "</details>" +
+        "<details open><summary>Kırp, döndür, boyutlandır</summary>" + select("t-crop", "Kırpma (ortadan)", { 0: "Orijinal", 1: "1:1", 1.7778: "16:9", 0.5625: "9:16", 1.3333: "4:3" }) +
+        `<label>Genişlik (px, boşsa orijinal)<input type="number" id="t-width" min="1" max="8000"></label>
+        <div class="row"><button id="t-rot">Döndür</button><button id="t-fx">Yatay çevir</button><button id="t-fy">Dikey çevir</button></div></details>
+        <details><summary>Yazı</summary><label>Yazı<input type="text" id="t-text"></label><label>Yazı rengi<input type="color" id="t-color" value="#ffffff"></label>` +
+        range("t-size", "Yazı boyutu", 2, 25, 8) + range("t-y", "Yazı yüksekliği", 5, 95, 85) + `</details>
+        <details><summary>Arka plan (saydam fotoğraflar)</summary><label class="row"><input type="checkbox" id="t-bgon">Arka plan rengi uygula</label><label>Renk<input type="color" id="t-bg" value="#ffffff"></label></details>` +
         select("t-format", "Format", { png: "PNG", jpeg: "JPG", webp: "WEBP" }),
         "Fotoğrafı indir", async () => {
             const format = $("t-format").value;
@@ -58,17 +62,24 @@ function photoTools(media) {
     function draw() {
         if (!img.naturalWidth) return;
         const w = img.naturalWidth, h = img.naturalHeight, side = turn % 180 !== 0;
-        canvas.width = side ? h : w;
-        canvas.height = side ? w : h;
-        const c = canvas.getContext("2d");
-        if ($("t-format").value === "jpeg") { c.fillStyle = "#fff"; c.fillRect(0, 0, canvas.width, canvas.height); }
-        c.save();
-        c.translate(canvas.width / 2, canvas.height / 2);
+        work.width = side ? h : w;
+        work.height = side ? w : h;
+        let c = work.getContext("2d");
+        c.translate(work.width / 2, work.height / 2);
         c.scale(flipX, flipY);
         c.rotate(turn * Math.PI / 180);
         c.filter = cssFilter();
         c.drawImage(img, -w / 2, -h / 2);
-        c.restore();
+        const ratio = +$("t-crop").value || work.width / work.height;
+        const sw = Math.min(work.width, work.height * ratio), sh = sw / ratio;
+        canvas.width = Math.min(8000, Math.round(+$("t-width").value || sw));
+        canvas.height = Math.max(1, Math.round(canvas.width / ratio));
+        c = canvas.getContext("2d");
+        if ($("t-bgon").checked || $("t-format").value === "jpeg") {
+            c.fillStyle = $("t-bgon").checked ? $("t-bg").value : "#fff";
+            c.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        c.drawImage(work, (work.width - sw) / 2, (work.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
         c.font = `bold ${canvas.width * $("t-size").value / 100}px sans-serif`;
         c.fillStyle = $("t-color").value;
         c.textAlign = "center";
