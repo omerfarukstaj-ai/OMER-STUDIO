@@ -1,4 +1,4 @@
-// PIXORA STUDIO - Toplu boyutlandırma, Medyalarım ve Projelerim
+// OMER STUDIO - Toplu boyutlandırma, Medyalarım ve Projelerim
 
 // ---------- Toplu boyutlandırma ----------
 let batch = [];

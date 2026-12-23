@@ -1,6 +1,6 @@
 
 /* =================================
-   PIXORA STUDIO - MAIN DESIGN
+   OMER STUDIO - MAIN DESIGN
 ================================= */
 
 * {
@@ -626,3 +626,7 @@ figure button { background: #1d1d25; color: #fff; border: 1px solid var(--border
 .clip i { position: absolute; top: 0; bottom: 0; width: 7px; background: #fff5; cursor: ew-resize; }
 .clip i[data-edge=l] { left: 0; } .clip i[data-edge=r] { right: 0; }
 #playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff5b6e; pointer-events: none; }
+
+/* Şeffaflık önizlemesi */
+.preview-area canvas { background: repeating-conic-gradient(#777 0 25%, #aaa 0 50%) 0 0 / 20px 20px; }
+.tool-form details > p { color: var(--muted); margin: 6px 0; }

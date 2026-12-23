@@ -1,4 +1,4 @@
-// PIXORA STUDIO - Fotoğraf, video ve ses araçları (app.js üzerine eklenir)
+// OMER STUDIO - Fotoğraf, video ve ses araçları (app.js üzerine eklenir)
 const showInfo = renderProperties;
 const panel = () => document.getElementById("properties-content");
 const $ = id => document.getElementById(id);
@@ -26,7 +26,7 @@ function cssFilter() {
 function save(blob, ext) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = selectedMedia.name.replace(/\.[^.]+$/, "") + "-pixora." + ext;
+    a.download = selectedMedia.name.replace(/\.[^.]+$/, "") + "-omer." + ext;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -45,7 +45,7 @@ function photoTools(media) {
     let turn = 0, flipX = 1, flipY = 1;
     previewArea.replaceChildren(canvas);
     const work = document.createElement("canvas");
-    tools("<details open><summary>Renk ve filtre</summary>" + colorControls() + "</details>" +
+    tools(cutoutHTML() + "<details open><summary>Renk ve filtre</summary>" + colorControls() + "</details>" +
         "<details open><summary>Kırp, döndür, boyutlandır</summary>" + select("t-crop", "Kırpma (ortadan)", { 0: "Orijinal", 1: "1:1", 1.7778: "16:9", 0.5625: "9:16", 1.3333: "4:3" }) +
         `<label>Genişlik (px, boşsa orijinal)<input type="number" id="t-width" min="1" max="8000"></label>
         <div class="row"><button id="t-rot">Döndür</button><button id="t-fx">Yatay çevir</button><button id="t-fy">Dikey çevir</button></div></details>
@@ -61,7 +61,7 @@ function photoTools(media) {
         });
     function draw() {
         if (!img.naturalWidth) return;
-        const w = img.naturalWidth, h = img.naturalHeight, side = turn % 180 !== 0;
+        const w = cut.src.width, h = cut.src.height, side = turn % 180 !== 0;
         work.width = side ? h : w;
         work.height = side ? w : h;
         let c = work.getContext("2d");
@@ -69,7 +69,7 @@ function photoTools(media) {
         c.scale(flipX, flipY);
         c.rotate(turn * Math.PI / 180);
         c.filter = cssFilter();
-        c.drawImage(img, -w / 2, -h / 2);
+        c.drawImage(cut.src, -w / 2, -h / 2);
         const ratio = +$("t-crop").value || work.width / work.height;
         const sw = Math.min(work.width, work.height * ratio), sh = sw / ratio;
         canvas.width = Math.min(8000, Math.round(+$("t-width").value || sw));
@@ -79,17 +79,30 @@ function photoTools(media) {
             c.fillStyle = $("t-bgon").checked ? $("t-bg").value : "#fff";
             c.fillRect(0, 0, canvas.width, canvas.height);
         }
+        const back = cut.backdrop;
+        if (back) {
+            const s = Math.max(canvas.width / back.width, canvas.height / back.height);
+            c.drawImage(back, (canvas.width - back.width * s) / 2, (canvas.height - back.height * s) / 2, back.width * s, back.height * s);
+        }
         c.drawImage(work, (work.width - sw) / 2, (work.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
         c.font = `bold ${canvas.width * $("t-size").value / 100}px sans-serif`;
         c.fillStyle = $("t-color").value;
         c.textAlign = "center";
         c.fillText($("t-text").value, canvas.width / 2, canvas.height * $("t-y").value / 100);
     }
+    const cut = setupCutout(img, canvas, draw, (x, y) => {
+        const ratio = +$("t-crop").value || work.width / work.height;
+        const sw = Math.min(work.width, work.height * ratio), sh = sw / ratio;
+        const dx = ((work.width - sw) / 2 + x * sw / canvas.width - work.width / 2) * flipX;
+        const dy = ((work.height - sh) / 2 + y * sh / canvas.height - work.height / 2) * flipY;
+        const a = -turn * Math.PI / 180;
+        return { x: dx * Math.cos(a) - dy * Math.sin(a) + cut.src.width / 2, y: dx * Math.sin(a) + dy * Math.cos(a) + cut.src.height / 2 };
+    });
     $("t-rot").onclick = () => { turn = (turn + 90) % 360; draw(); };
     $("t-fx").onclick = () => { flipX *= -1; draw(); };
     $("t-fy").onclick = () => { flipY *= -1; draw(); };
-    panel().oninput = draw;
-    img.onload = draw;
+    panel().oninput = e => { cut.input(e); draw(); };
+    img.onload = () => { cut.rebuild(); draw(); };
     img.onerror = () => status("Fotoğraf açılamadı.");
     img.src = media.url;
 }

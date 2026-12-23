@@ -1,6 +1,6 @@
 
 // ========================================
-// PIXORA STUDIO - MEDIA MANAGER
+// OMER STUDIO - MEDIA MANAGER
 // ========================================
 
 const mediaInput = document.getElementById("media-input");

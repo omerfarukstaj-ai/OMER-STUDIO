@@ -1,6 +1,6 @@
-// PIXORA STUDIO - Ayrı Fotoğraf/Video sayfaları, zaman çizelgesi ve medya saklama
+// OMER STUDIO - Ayrı Fotoğraf/Video sayfaları, zaman çizelgesi ve medya saklama
 let mode = "photo", clips = [], current = null, time = 0, timer = null, recorder = null, audioCtx;
-const setup = { res: 720, ratio: "16:9", musicVol: 80 };
+const setup = { res: 720, ratio: "16:9", musicVol: 80, fps: 30, mbps: 8 };
 const cv = document.createElement("canvas"), g = cv.getContext("2d");
 const timeline = document.querySelector(".timeline-content");
 
@@ -85,7 +85,7 @@ async function makeClip(media, settings = {}) {
     const max = kind !== "image" && isFinite(el.duration) ? el.duration : 10;
     const c = { media, el, kind, track: kind === "audio" ? "A1" : "V1", pos: 0, dur: 3, start: 0, end: max, max, speed: 1, vol: 100,
         filter: "none", bright: 100, contrast: 100, sat: 100, text: "", textColor: "#ffffff", textSize: 8, textY: 85,
-        keyOn: false, keyColor: "#00ff00", tol: 30, soft: 10, spill: 50, ...settings };
+        fadeIn: 0, fadeOut: 0, keyOn: false, keyColor: "#00ff00", tol: 30, soft: 10, spill: 50, ...settings };
     if (kind === "video") { el.onseeked = () => draw(); c.thumb = frame(el); }
     if (kind === "image") c.thumb = media.url;
     if (kind === "audio") waveform(c);
@@ -210,10 +210,12 @@ function draw() {
     const active = c => time >= c.pos && time < c.pos + length(c) || (c.pos + length(c) === total() && time >= total());
     [...clips].sort((a, b) => TRACKS.indexOf(b.track) - TRACKS.indexOf(a.track)).forEach(c => {
         if (!active(c)) { if (c.kind !== "image") c.el.pause(); return; }
+        const local = time - c.pos;
+        const fade = Math.max(0, Math.min(1, c.fadeIn ? local / c.fadeIn : 1, c.fadeOut ? (length(c) - local) / c.fadeOut : 1));
         if (c.kind !== "image") {
             const want = c.start + (time - c.pos) * c.speed;
             c.el.playbackRate = c.speed;
-            c.el.gain.gain.value = c.vol / 100;
+            c.el.gain.gain.value = c.vol / 100 * fade;
             if (Math.abs(c.el.currentTime - want) > (timer ? 0.3 * c.speed : 0.05)) c.el.currentTime = want;
             if (timer && c.el.paused) c.el.play().catch(() => {});
         }
@@ -221,6 +223,7 @@ function draw() {
         const w = c.el.videoWidth || c.el.naturalWidth, h = c.el.videoHeight || c.el.naturalHeight;
         if (!w) return;
         const s = Math.min(cv.width / w, cv.height / h);
+        g.globalAlpha = fade;
         g.filter = `brightness(${c.bright}%) contrast(${c.contrast}%) saturate(${c.sat}%)` + (c.filter === "none" ? "" : " " + c.filter);
         g.drawImage(c.keyOn && gl ? keyed(c, w, h) : c.el, (cv.width - w * s) / 2, (cv.height - h * s) / 2, w * s, h * s);
         g.filter = "none";
@@ -230,6 +233,7 @@ function draw() {
             g.fillStyle = c.textColor;
             g.fillText(c.text, cv.width / 2, cv.height * c.textY / 100);
         }
+        g.globalAlpha = 1;
     });
     $("current-time").textContent = clock(time);
     $("duration").textContent = clock(total());
@@ -256,7 +260,7 @@ async function play() {
         last = now;
         draw();
         if (time >= total()) pause();
-    }, 1000 / 30);
+    }, 1000 / setup.fps);
     $("play-btn").textContent = "❚❚";
 }
 
@@ -347,12 +351,14 @@ function videoPanel() {
     const c = current, type = ["video/mp4", "video/webm"].find(t => window.MediaRecorder?.isTypeSupported(t));
     let html = "";
     if (!c) html = group("Proje", select("v-res", "Çözünürlük", { 720: "720p", 1080: "1080p", 1440: "1440p", 2160: "4K" }) +
-        select("v-ratio", "Oran", { "16:9": "16:9", "9:16": "9:16", "1:1": "1:1" }), true) + "<p>Ayarlamak için bir klip seç.</p>";
+        select("v-ratio", "Oran", { "16:9": "16:9", "9:16": "9:16", "1:1": "1:1" }) +
+        select("v-fps", "FPS", { 24: "24", 30: "30", 60: "60" }) + select("v-mbps", "Kalite (bit hızı)", { 4: "Düşük (4 Mbps)", 8: "Orta (8 Mbps)", 16: "Yüksek (16 Mbps)", 40: "4K için (40 Mbps)" }), true) + "<p>Ayarlamak için bir klip seç.</p>";
     else {
         const timing = c.kind === "image" ? num("dur", "Süre (sn)", c.dur)
             : num("start", "Başlangıç (sn)", c.start) + num("end", "Bitiş (sn)", c.end) +
               select("speed", "Hız", { 0.25: "0.25x", 0.5: "0.5x", 1: "1x", 1.5: "1.5x", 2: "2x", 4: "4x" }) + range("vol", "Ses (%)", 0, 200, c.vol);
-        html = group({ video: "Video", image: "Fotoğraf", audio: "Ses" }[c.kind] + " klibi", timing, true);
+        const fades = num("fadeIn", "Fade in / geçiş (sn)", c.fadeIn) + num("fadeOut", "Fade out / geçiş (sn)", c.fadeOut);
+        html = group({ video: "Video", image: "Fotoğraf", audio: "Ses" }[c.kind] + " klibi", timing + fades, true);
         if (!isAudio(c)) html += group("Renk ve filtre", range("bright", "Parlaklık", 0, 200, c.bright) + range("contrast", "Kontrast", 0, 200, c.contrast) +
                 range("sat", "Doygunluk", 0, 200, c.sat) + select("filter", "Filtre", FILTERS)) +
             group("Metin", `<label>Metin<input type="text" id="text" value="${escapeHTML(c.text)}"></label>` + color("textColor", "Renk", c.textColor) +
@@ -364,12 +370,13 @@ function videoPanel() {
     }
     tools(html, type ? `Videoyu dışa aktar (${type.includes("mp4") ? "MP4" : "WebM"})` : "Video dışa aktarma desteklenmiyor", exportTimeline);
     $("t-export").disabled = !type;
-    if (!c) { $("v-res").value = setup.res; $("v-ratio").value = setup.ratio; }
+    if (!c) { $("v-res").value = setup.res; $("v-ratio").value = setup.ratio; $("v-fps").value = setup.fps; $("v-mbps").value = setup.mbps; }
     else if (!isAudio(c)) $("filter").value = c.filter;
     if (c && c.kind !== "image") $("speed").value = c.speed;
     panel().oninput = e => {
         const { id, value, checked } = e.target;
         pause();
+        if (id === "v-fps" || id === "v-mbps") { setup[id.slice(2)] = +value; return; }
         if (id === "v-res" || id === "v-ratio") {
             setup[id === "v-res" ? "res" : "ratio"] = id === "v-res" ? +value : value;
             size();
@@ -402,10 +409,10 @@ async function exportTimeline() {
     const dest = audioCtx.createMediaStreamDestination();
     const gains = clips.filter(x => x.el.gain).map(x => x.el.gain);
     gains.forEach(n => n.connect(dest));
-    const stream = cv.captureStream(30);
+    const stream = cv.captureStream(setup.fps);
     dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
     const chunks = [];
-    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: setup.res * 8000 });
+    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: setup.mbps * 1e6 });
     recorder.ondataavailable = e => chunks.push(e.data);
     recorder.onstop = () => {
         const complete = time >= total() - 0.1;
@@ -414,13 +421,19 @@ async function exportTimeline() {
         if (!complete) return status("Dışa aktarma iptal edildi.");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob(chunks, { type }));
-        a.download = "pixora-video." + type.split("/")[1];
+        a.download = "omer-video." + type.split("/")[1];
         a.click();
         status("Video indirildi.");
     };
     draw();
     recorder.start();
-    status("Kaydediliyor, sekmeyi açık tut.");
+    panel().querySelector(".tool-form").insertAdjacentHTML("beforeend", `<progress id="x-bar" max="1" value="0"></progress><button id="x-cancel">İptal et</button>`);
+    $("x-cancel").onclick = pause;
+    const progress = setInterval(() => {
+        if (!recorder) { clearInterval(progress); $("x-bar")?.remove(); $("x-cancel")?.remove(); return; }
+        if ($("x-bar")) $("x-bar").value = time / total();
+        status(`Dışa aktarılıyor: %${Math.round(time / total() * 100)} (sekmeyi açık tut)`);
+    }, 250);
     await play();
 }
 
