@@ -31,13 +31,20 @@ uploadBtn.addEventListener("click", () => {
 
 // Dosyalar seçildiğinde çalışır.
 mediaInput.addEventListener("change", (event) => {
+    addFiles(event.target.files);
+    // Aynı dosyanın tekrar seçilebilmesini sağlar.
+    mediaInput.value = "";
+});
 
-    const files = Array.from(event.target.files);
+function addFiles(list) {
+
+    const files = Array.from(list);
 
     files.forEach(file => {
 
         if (!file.type.startsWith("image/") &&
-            !file.type.startsWith("video/")) {
+            !file.type.startsWith("video/") &&
+            !file.type.startsWith("audio/")) {
             return;
         }
 
@@ -55,10 +62,7 @@ mediaInput.addEventListener("change", (event) => {
     });
 
     renderMedia();
-
-    // Aynı dosyanın tekrar seçilebilmesini sağlar.
-    mediaInput.value = "";
-});
+}
 
 // Medya listesini oluşturur.
 function renderMedia() {
@@ -92,7 +96,7 @@ function renderMedia() {
 
         const icon = media.type.startsWith("image/")
             ? "🖼️"
-            : "🎬";
+            : media.type.startsWith("audio/") ? "🎵" : "🎬";
 
         item.innerHTML = `
             <div class="media-icon">${icon}</div>

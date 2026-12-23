@@ -60,8 +60,7 @@
                 </div>
 
                 <div class="topbar-actions">
-                    <button class="secondary-btn">Kaydet</button>
-                    <button class="export-btn">Dışa Aktar</button>
+                                        <button class="export-btn">Dışa Aktar</button>
                 </div>
             </header>
 
@@ -77,7 +76,7 @@
                     <input
                         type="file"
                         id="media-input"
-                        accept="image/*,video/*"
+                        accept="image/*,video/*,audio/*"
                         multiple
                         hidden
                     >
@@ -86,7 +85,7 @@
                         <div class="empty-media">
                             <span>▧</span>
                             <p>Henüz medya eklenmedi.</p>
-                            <small>Fotoğraf veya video yükle.</small>
+                            <small>Fotoğraf, video veya ses ekle ya da sürükle bırak.</small>
                         </div>
                     </div>
                 </div>
@@ -199,6 +198,7 @@
     </div>
 
     <script src="app.js"></script>
+    <script src="tools.js"></script>
 
 </body>
 </html>

@@ -446,7 +446,6 @@ button {
 
     .logo span,
     .section-title,
-    .menu-item:not(.active),
     .sidebar-bottom {
         display: none;
     }
@@ -569,3 +568,20 @@ button {
 
 /* Respect hidden pages when switching tools */
 [hidden] { display: none !important; }
+
+/* Düzenleme araçları */
+.properties-panel { overflow-y: auto; }
+.tool-form { display: grid; gap: 12px; padding: 14px; font-size: 12px; }
+.tool-form label { display: grid; gap: 5px; }
+.tool-form input, .tool-form select { width: 100%; min-width: 0; }
+.tool-form input:not([type=range]):not([type=color]), .tool-form select, .row button { background: #1d1d25; color: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tool-form .export-btn { padding: 11px; }
+.preview-area canvas, .preview-area video { max-width: 100%; max-height: 100%; min-height: 0; }
+@media (max-width: 1000px) {
+    .main { overflow-y: auto; }
+    .editor { flex: none; grid-template-columns: minmax(0, 1fr); }
+    .properties-panel { display: block; }
+    .preview-area { height: 50vh; }
+    .media-panel { max-height: 220px; overflow-y: auto; }
+}
