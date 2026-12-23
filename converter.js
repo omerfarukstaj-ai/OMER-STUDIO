@@ -1,7 +1,7 @@
 // OMER STUDIO - Tarayici ici dosya donusturme
 (() => {
  const page=document.getElementById("converter-page"); if(!page)return;
- const input=document.getElementById("converter-input"),drop=document.getElementById("converter-drop"),list=document.getElementById("converter-list"),count=document.getElementById("converter-count"),startBtn=document.getElementById("converter-start"),clearBtn=document.getElementById("converter-clear"),status=document.getElementById("converter-status");
+ const input=document.getElementById("converter-input"),drop=document.getElementById("converter-drop"),list=document.getElementById("converter-list"),count=document.getElementById("converter-count"),startBtn=document.getElementById("converter-start"),clearBtn=document.getElementById("converter-clear"),downloadAllBtn=document.getElementById("converter-download-all"),status=document.getElementById("converter-status");
  let items=[],ffmpeg=null,ffmpegLoading=null,activeIndex=-1,busy=false;
  const ext=name=>(name.split(".").pop()||"").toLowerCase();
  const sizeText=n=>n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";
@@ -26,7 +26,7 @@
    const available=formats(item.file);available.forEach(f=>{const o=document.createElement("option");o.value=f;o.textContent=f.toUpperCase();select.append(o);});
    if(available.includes(item.format))select.value=item.format;else item.format=available[0]||"";
    select.disabled=busy||!available.length;
-   select.addEventListener("change",()=>{item.format=select.value;item.done=false;item.error="";render();});
+   select.addEventListener("change",()=>{if(item.blobUrl)URL.revokeObjectURL(item.blobUrl);item.blobUrl="";item.format=select.value;item.done=false;item.error="";render();});
    const actions=document.createElement("div");actions.className="converter-item-actions";
    if(item.blobUrl){const dl=document.createElement("button");dl.textContent="İndir";dl.onclick=()=>download(item);actions.append(dl);}
    const remove=document.createElement("button");remove.textContent="Kaldır";remove.disabled=busy;remove.onclick=()=>{if(item.blobUrl)URL.revokeObjectURL(item.blobUrl);items.splice(i,1);render();};actions.append(remove);
@@ -35,15 +35,16 @@
    list.append(row);
   });
   startBtn.disabled=busy||!items.some(x=>!x.done&&!x.error&&x.format);
-  clearBtn.disabled=busy||!items.length;
+  clearBtn.disabled=busy||!items.length;downloadAllBtn.disabled=busy||!items.some(x=>x.done&&x.blobUrl);
  }
  function addFiles(files){Array.from(files).forEach(file=>{if(kind(file)==="unknown")return;if(items.some(x=>x.file.name===file.name&&x.file.size===file.size&&x.file.lastModified===file.lastModified))return;items.push({file,format:formats(file)[0]||"",progress:0,state:"Dönüştürmeye hazır",done:false,error:"",blobUrl:""});});render();if(!items.length)status.textContent="Desteklenen görsel, video veya ses dosyası seç.";}
  input.addEventListener("change",()=>{addFiles(input.files);input.value="";});
  ["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("dragover");}));
  ["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("dragover");}));
  drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+ downloadAllBtn.addEventListener("click",async()=>{for(const item of items){if(item.done&&item.blobUrl){download(item);await new Promise(resolve=>setTimeout(resolve,250));}}});
  clearBtn.addEventListener("click",()=>{items.forEach(x=>x.blobUrl&&URL.revokeObjectURL(x.blobUrl));items=[];render();status.textContent="Liste temizlendi.";});
- document.querySelectorAll(".menu-item").forEach(button=>button.addEventListener("click",()=>{const on=button.dataset.tab==="converter";page.hidden=!on;if(on){document.querySelector(".editor").hidden=true;document.querySelector(".timeline-panel").hidden=true;document.getElementById("resizer-page").hidden=true;document.getElementById("library-page").hidden=true;document.querySelectorAll(".menu-item").forEach(x=>x.classList.toggle("active",x===button));}}));
+ document.querySelectorAll(".menu-item").forEach(button=>button.addEventListener("click",()=>{const on=button.dataset.tab==="converter";page.hidden=!on;document.querySelector(".topbar-actions").hidden=on;if(on){document.querySelector(".editor").hidden=true;document.querySelector(".timeline-panel").hidden=true;document.getElementById("resizer-page").hidden=true;document.getElementById("library-page").hidden=true;document.querySelectorAll(".menu-item").forEach(x=>x.classList.toggle("active",x===button));}}));
  async function loadFFmpeg(){
   if(ffmpeg)return ffmpeg;if(ffmpegLoading)return ffmpegLoading;
   ffmpegLoading=(async()=>{
