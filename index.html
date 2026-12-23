@@ -243,13 +243,19 @@
                             <label>Çıktı formatı<select id="reels-ratio"><option value="9:16">Reels / Story · 9:16</option><option value="1:1">Kare · 1:1</option><option value="4:5">Instagram gönderisi · 4:5</option></select></label>
                             <label>Kadraj<select id="reels-fit"><option value="crop">Doldur ve ortadan kırp</option><option value="pad">Tamamını göster, kenarları doldur</option></select></label>
                             <label class="creator-wide">Videoya eklenecek başlık<input id="reels-title" type="text" maxlength="90" placeholder="Örn. Bugün sizinle harika bir şey paylaşacağım!"></label>
+                            <label class="creator-wide">Arka plan müziği<input id="reels-music" type="file" accept="audio/*"></label>
+                            <label>Müzik seviyesi<select id="reels-music-volume"><option value="0.15">Düşük · %15</option><option value="0.25" selected>Orta · %25</option><option value="0.4">Yüksek · %40</option></select></label>
+                            <label>Geçiş efekti<select id="reels-fade"><option value="0">Kapalı</option><option value="0.3">Yumuşak · 0,3 sn</option><option value="0.6" selected>Standart · 0,6 sn</option><option value="1">Yavaş · 1 sn</option></select></label>
+                            <label class="creator-wide reels-check"><input id="reels-auto-subtitles" type="checkbox"> Türkçe konuşmaları otomatik algıla ve altyazı dosyası oluştur</label>
+                            <p class="creator-note creator-wide">Otomatik seçim, konuşmanın yoğun olduğu 30 saniyelik bölümü önerir. Altyazı SRT olarak ayrıca indirilir; videoya gömülmez.</p>
                         </div>
                         <div class="creator-actions"><button class="export-btn" id="reels-create" disabled>Reels videosu oluştur</button></div>
                         <progress id="reels-progress" max="100" value="0" hidden></progress>
                         <p class="creator-status" id="reels-status">Video ekleyerek başla. Dışa aktarma cihazında yapılır.</p>
                         <a class="creator-download" id="reels-download" hidden>Hazırlanan Reels videosunu indir</a>
+                        <a class="creator-download" id="reels-srt-download" hidden>Oluşturulan Türkçe altyazıyı indir (SRT)</a>
                     </div>
-                    <aside class="creator-side"><div class="creator-phone"><div class="creator-phone-screen"><span>REELS ÖNİZLEME</span><b>9:16</b></div></div><h3>Reels için hazır ayarlar</h3><ul><li>Dikey 1080 × 1920 çıktı</li><li>MP4 / H.264 video</li><li>30 FPS</li><li>İsteğe bağlı başlık katmanı</li></ul><p>Otomatik kadrajlama videonun merkezini baz alır; hareketli kişiyi takip etme bu ilk sürümde yoktur.</p></aside>
+                    <aside class="creator-side"><div class="creator-phone"><div class="creator-phone-screen"><span>REELS ÖNİZLEME</span><b>9:16</b></div></div><h3>Reels için hazır ayarlar</h3><ul><li>Dikey 1080 × 1920 çıktı</li><li>MP4 / H.264 video</li><li>30 FPS</li><li>İsteğe bağlı başlık ve müzik</li><li>Yumuşak giriş/çıkış efekti</li><li>Konuşma yoğunluğuna göre bölüm seçimi</li><li>Whisper ile SRT altyazı</li></ul><p>Altyazı ayrı SRT dosyasıdır; videoya gömülmez. Akıllı seçim konuşma yoğunluğunu baz alır, anlam analizi yapmaz.</p></aside>
                 </div>
             </section>
 
