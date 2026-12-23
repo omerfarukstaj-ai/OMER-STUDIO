@@ -565,3 +565,7 @@ button {
 .resizer-preview img { max-width: 100%; max-height: 430px; object-fit: contain; }
 .resizer-dimensions { color: var(--muted); font-size: 11px; margin-top: 14px; }
 @media (max-width: 800px) { .resizer-layout { grid-template-columns: 1fr; } .tool-page { padding: 16px; } }
+
+
+/* Respect hidden pages when switching tools */
+[hidden] { display: none !important; }
