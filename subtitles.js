@@ -115,31 +115,57 @@
         }
         return transcriberPromise;
     }
+    let ffmpegPromise = null;
+    async function getFFmpeg() {
+        if (!ffmpegPromise) {
+            ffmpegPromise = (async () => {
+                if (!window.FFmpeg) {
+                    await new Promise((resolve, reject) => {
+                        const script = document.createElement("script");
+                        script.src = "https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js";
+                        script.onload = resolve;
+                        script.onerror = () => reject(new Error("Ses çıkarma motoru yüklenemedi. İnternet bağlantını kontrol et."));
+                        document.head.appendChild(script);
+                    });
+                }
+                const api = window.FFmpeg;
+                if (!api || !api.createFFmpeg || !api.fetchFile) throw new Error("FFmpeg başlatılamadı.");
+                const engine = api.createFFmpeg({
+                    log: false,
+                    corePath: "https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js"
+                });
+                await engine.load();
+                return { engine, api };
+            })().catch(error => {
+                ffmpegPromise = null;
+                throw error;
+            });
+        }
+        return ffmpegPromise;
+    }
     async function decodeAudio(videoFile) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) throw new Error("Tarayıcın ses çözümlemeyi desteklemiyor.");
-        const context = new AudioContextClass();
+        setStatus("Video ses parçası hazırlanıyor…");
+        const { engine, api } = await getFFmpeg();
+        const extension = (videoFile.name.match(/\\.[a-z0-9]+$/i) || [".mp4"])[0].toLowerCase();
+        const inputName = "subtitle-input" + extension;
+        const outputName = "subtitle-audio.f32";
         try {
-            const decoded = await context.decodeAudioData(await videoFile.arrayBuffer());
-            if (decoded.duration > 900) throw new Error("İlk sürümde en fazla 15 dakikalık videolar destekleniyor.");
-            const targetRate = 16000;
-            const sourceLength = decoded.length;
-            const targetLength = Math.ceil(sourceLength * targetRate / decoded.sampleRate);
-            const mono = new Float32Array(targetLength);
-            const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
-            const ratio = decoded.sampleRate / targetRate;
-            for (let i = 0; i < targetLength; i++) {
-                const sourceIndex = i * ratio;
-                const left = Math.floor(sourceIndex);
-                const right = Math.min(left + 1, sourceLength - 1);
-                const fraction = sourceIndex - left;
-                let sample = 0;
-                for (const channel of channels) sample += channel[left] * (1 - fraction) + channel[right] * fraction;
-                mono[i] = sample / channels.length;
-            }
-            return { audio: mono, duration: decoded.duration };
+            engine.FS("writeFile", inputName, await api.fetchFile(videoFile));
+            await engine.run("-i", inputName, "-vn", "-ac", "1", "-ar", "16000",
+                "-acodec", "pcm_f32le", "-f", "f32le", outputName);
+            const bytes = engine.FS("readFile", outputName);
+            const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+            const audio = new Float32Array(copy);
+            const duration = audio.length / 16000;
+            if (!audio.length) throw new Error("Videoda çözümlenebilir bir ses parçası bulunamadı.");
+            if (duration > 900) throw new Error("İlk sürümde en fazla 15 dakikalık videolar destekleniyor.");
+            return { audio, duration };
+        } catch (error) {
+            if (error && error.message && /15 dakikalık|ses parçası/.test(error.message)) throw error;
+            throw new Error("Videonun sesi çıkarılamadı. MP4 veya WEBM gibi desteklenen bir format dene.");
         } finally {
-            await context.close();
+            try { engine.FS("unlink", inputName); } catch {}
+            try { engine.FS("unlink", outputName); } catch {}
         }
     }
     function normalizeChunks(output) {
