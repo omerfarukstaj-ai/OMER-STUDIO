@@ -26,6 +26,7 @@
                 <span class="section-title">EDİTÖR</span>
                 <button class="menu-item active" data-tab="photo"><span>▧</span> Fotoğraf</button>
                 <button class="menu-item" data-tab="video"><span>▶</span> Video</button>
+                <button class="menu-item" data-tab="subtitles"><span>CC</span> Otomatik Altyazı</button>
                 <button class="menu-item" data-tab="converter"><span>⇄</span> Dönüştürme</button>
                 <span class="section-title">DİĞER</span>
 
@@ -180,6 +181,50 @@
   </section>
   <section class="tool-page" id="library-page" hidden></section>
 
+
+            <!-- AUTOMATIC TURKISH SUBTITLES -->
+            <section class="tool-page subtitles-page" id="subtitles-page" hidden>
+                <div class="tool-heading">
+                    <h2>Otomatik Türkçe Altyazı</h2>
+                    <p>Videondaki konuşmaları algıla, altyazıları düzenle ve SRT veya VTT olarak indir.</p>
+                </div>
+                <div class="subtitle-shell">
+                    <label class="subtitle-upload" id="subtitle-upload" for="subtitle-input">
+                        <span class="subtitle-upload-icon">CC</span>
+                        <strong>Bir video seç veya buraya sürükle</strong>
+                        <small>MP4, WEBM ve tarayıcının oynatabildiği video formatları</small>
+                        <span class="subtitle-select">Video seç</span>
+                    </label>
+                    <input id="subtitle-input" type="file" accept="video/*" hidden>
+                    <div class="subtitle-video-wrap" id="subtitle-video-wrap" hidden>
+                        <video id="subtitle-video-preview" controls playsinline></video>
+                        <div class="subtitle-file-name" id="subtitle-file-name"></div>
+                    </div>
+                    <div class="subtitle-actions">
+                        <div>
+                            <strong>Konuşma dili: Türkçe</strong>
+                            <small>Whisper yapay zekâ modeli · Tarayıcıda yerel işleme</small>
+                        </div>
+                        <button class="export-btn" id="subtitle-generate" disabled>Altyazı oluştur</button>
+                    </div>
+                    <progress id="subtitle-progress" max="100" value="0" hidden></progress>
+                    <p class="subtitle-status" id="subtitle-status">Başlamak için bir video yükle.</p>
+                    <section class="subtitle-results" id="subtitle-results" hidden>
+                        <div class="subtitle-results-head">
+                            <div><h3>Altyazı metinleri</h3><small id="subtitle-count">0 satır</small></div>
+                            <div class="subtitle-downloads">
+                                <button class="subtitle-secondary" id="subtitle-add">+ Satır ekle</button>
+                                <button class="subtitle-secondary" id="subtitle-srt">SRT indir</button>
+                                <button class="export-btn" id="subtitle-vtt">VTT indir</button>
+                            </div>
+                        </div>
+                        <div class="subtitle-list" id="subtitle-list"></div>
+                        <p class="subtitle-hint">Zamanları saniye cinsinden değiştirebilir, metinleri düzenleyebilir veya satır silebilirsin.</p>
+                    </section>
+                    <p class="subtitle-note">İlk kullanımda yapay zekâ modeli internetten indirilir. Model indirildikten sonra konuşma çözümleme işlemi tarayıcında yapılır. Uzun videolar bilgisayarında daha fazla RAM ve işlemci kullanabilir.</p>
+                </div>
+            </section>
+
             <!-- TIMELINE -->
             <section class="timeline-panel">
 
@@ -221,6 +266,8 @@
     <script src="pro.js"></script>
     <script src="studio.js"></script>
     <script src="converter.js"></script>
+
+    <script src="subtitles.js"></script>
 
 </body>
 </html>
