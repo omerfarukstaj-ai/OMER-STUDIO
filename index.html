@@ -27,6 +27,9 @@
                 <button class="menu-item active" data-tab="photo"><span>▧</span> Fotoğraf</button>
                 <button class="menu-item" data-tab="video"><span>▶</span> Video</button>
                 <button class="menu-item" data-tab="subtitles"><span>CC</span> Otomatik Altyazı</button>
+                <button class="menu-item" data-tab="background"><span>◈</span> Arka Plan Silici</button>
+                <button class="menu-item" data-tab="video-tools"><span>✂</span> Video Araçları</button>
+                <button class="menu-item" data-tab="reels"><span>▣</span> Reels Hazırlayıcı</button>
                 <button class="menu-item" data-tab="converter"><span>⇄</span> Dönüştürme</button>
                 <span class="section-title">DİĞER</span>
 
@@ -225,6 +228,81 @@
                 </div>
             </section>
 
+
+            <!-- REELS AUTO CREATOR -->
+            <section class="tool-page creator-page" id="reels-page" hidden>
+                <div class="tool-heading"><h2>Instagram Reels Hazırlayıcı</h2><p>Videonu dikey Reels formatına dönüştür, kırp, başlık ekle ve dışa aktar.</p></div>
+                <div class="creator-layout">
+                    <div class="creator-card">
+                        <label class="creator-drop" id="reels-drop" for="reels-input"><strong>🎬 Video ekle</strong><small>MP4, MOV veya WEBM · Tek video</small><span>Dosya seç</span></label>
+                        <input id="reels-input" type="file" accept="video/*" hidden>
+                        <video id="reels-preview" class="creator-video" controls playsinline hidden></video>
+                        <div class="creator-fields">
+                            <label>Başlangıç (saniye)<input id="reels-start" type="number" min="0" step="0.1" value="0"></label>
+                            <label>Bitiş (saniye)<input id="reels-end" type="number" min="0" step="0.1" value="30"></label>
+                            <label>Çıktı formatı<select id="reels-ratio"><option value="9:16">Reels / Story · 9:16</option><option value="1:1">Kare · 1:1</option><option value="4:5">Instagram gönderisi · 4:5</option></select></label>
+                            <label>Kadraj<select id="reels-fit"><option value="crop">Doldur ve ortadan kırp</option><option value="pad">Tamamını göster, kenarları doldur</option></select></label>
+                            <label class="creator-wide">Videoya eklenecek başlık<input id="reels-title" type="text" maxlength="90" placeholder="Örn. Bugün sizinle harika bir şey paylaşacağım!"></label>
+                        </div>
+                        <div class="creator-actions"><button class="export-btn" id="reels-create" disabled>Reels videosu oluştur</button></div>
+                        <progress id="reels-progress" max="100" value="0" hidden></progress>
+                        <p class="creator-status" id="reels-status">Video ekleyerek başla. Dışa aktarma cihazında yapılır.</p>
+                        <a class="creator-download" id="reels-download" hidden>Hazırlanan Reels videosunu indir</a>
+                    </div>
+                    <aside class="creator-side"><div class="creator-phone"><div class="creator-phone-screen"><span>REELS ÖNİZLEME</span><b>9:16</b></div></div><h3>Reels için hazır ayarlar</h3><ul><li>Dikey 1080 × 1920 çıktı</li><li>MP4 / H.264 video</li><li>30 FPS</li><li>İsteğe bağlı başlık katmanı</li></ul><p>Otomatik kadrajlama videonun merkezini baz alır; hareketli kişiyi takip etme bu ilk sürümde yoktur.</p></aside>
+                </div>
+            </section>
+
+            <!-- VIDEO TOOLS -->
+            <section class="tool-page creator-page" id="video-tools-page" hidden>
+                <div class="tool-heading"><h2>Video Araçları</h2><p>Videolarını kes, birleştir veya dosya boyutunu küçült.</p></div>
+                <div class="video-tool-grid">
+                    <section class="creator-card">
+                        <h3>✂ Video kes</h3><p>Başlangıç ve bitiş zamanını belirleyerek yeni bir video oluştur.</p>
+                        <label class="creator-drop compact" for="cut-input"><strong>Video seç</strong><small>Tek video dosyası</small></label><input id="cut-input" type="file" accept="video/*" hidden>
+                        <div class="creator-fields two"><label>Başlangıç (sn)<input id="cut-start" type="number" min="0" step=".1" value="0"></label><label>Bitiş (sn)<input id="cut-end" type="number" min=".1" step=".1" value="10"></label></div>
+                        <button class="export-btn" id="cut-run" disabled>Videoyu kes</button>
+                        <a class="creator-download" id="cut-download" hidden>Kesilen videoyu indir</a>
+                        <p class="creator-status" id="cut-status">Henüz video seçilmedi.</p>
+                    </section>
+                    <section class="creator-card">
+                        <h3>▤ Video birleştir</h3><p>Birden fazla videoyu seçip tek dosyada birleştir. En iyi sonuç için aynı format ve codec kullan.</p>
+                        <label class="creator-drop compact" for="merge-input"><strong>Videoları seç</strong><small>En az iki video · Sıralama dosya seçimine göre</small></label><input id="merge-input" type="file" accept="video/*" multiple hidden>
+                        <p class="creator-status" id="merge-count">Henüz video eklenmedi.</p>
+                        <button class="export-btn" id="merge-run" disabled>Videoları birleştir</button>
+                        <a class="creator-download" id="merge-download" hidden>Birleştirilmiş videoyu indir</a>
+                        <p class="creator-status" id="merge-status">Farklı codec veya çözünürlükteki videolar birleştirilemeyebilir.</p>
+                    </section>
+                    <section class="creator-card">
+                        <h3>⇩ Video sıkıştır</h3><p>Kalite ve çözünürlük seçerek dosya boyutunu küçült.</p>
+                        <label class="creator-drop compact" for="compress-input"><strong>Video seç</strong><small>Tek video dosyası</small></label><input id="compress-input" type="file" accept="video/*" hidden>
+                        <label class="creator-field">Sıkıştırma seviyesi<select id="compress-quality"><option value="28">Dengeli · Daha küçük dosya</option><option value="23">Yüksek kalite</option><option value="32">Maksimum sıkıştırma</option></select></label>
+                        <label class="creator-field">Çözünürlük<select id="compress-size"><option value="original">Orijinali koru</option><option value="1080">En fazla 1080p</option><option value="720">En fazla 720p</option><option value="480">En fazla 480p</option></select></label>
+                        <button class="export-btn" id="compress-run" disabled>Videoyu sıkıştır</button>
+                        <a class="creator-download" id="compress-download" hidden>Sıkıştırılmış videoyu indir</a>
+                        <p class="creator-status" id="compress-status">Henüz video seçilmedi.</p>
+                    </section>
+                </div>
+                <p class="creator-note">Video işlemleri FFmpeg ile tarayıcıda yapılır. Uzun ve yüksek çözünürlüklü videolar yüksek RAM kullanabilir.</p>
+            </section>
+
+            <!-- BACKGROUND REMOVER -->
+            <section class="tool-page creator-page" id="background-page" hidden>
+                <div class="tool-heading"><h2>Yapay Zekâ Arka Plan Silici</h2><p>Fotoğrafın arka planını otomatik kaldır ve şeffaf PNG olarak kaydet.</p></div>
+                <div class="creator-card background-card">
+                    <label class="creator-drop" for="background-input"><strong>🖼 Fotoğraf seç</strong><small>JPG, PNG veya WEBP</small><span>Fotoğraf seç</span></label>
+                    <input id="background-input" type="file" accept="image/*" hidden>
+                    <div class="background-preview-grid">
+                        <div><h3>Orijinal</h3><img id="background-original" alt="Orijinal fotoğraf" hidden><p id="background-original-empty">Fotoğraf burada görünecek.</p></div>
+                        <div><h3>Arka planı kaldırılmış</h3><img id="background-result" alt="Arka planı kaldırılmış fotoğraf" hidden><p id="background-result-empty">Sonuç burada görünecek.</p></div>
+                    </div>
+                    <button class="export-btn" id="background-run" disabled>Arka planı kaldır</button>
+                    <a class="creator-download" id="background-download" hidden>Şeffaf PNG indir</a>
+                    <progress id="background-progress" max="100" value="0" hidden></progress>
+                    <p class="creator-status" id="background-status">İlk kullanımda AI modeli indirilir. Fotoğraf tarayıcıda işlenir.</p>
+                </div>
+            </section>
+
             <!-- TIMELINE -->
             <section class="timeline-panel">
 
@@ -269,5 +347,6 @@
 
     <script src="subtitles.js"></script>
 
+    <script src="creator-tools.js"></script>
 </body>
 </html>
