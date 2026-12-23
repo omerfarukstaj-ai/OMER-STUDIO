@@ -85,7 +85,7 @@ async function makeClip(media, settings = {}) {
     const max = kind !== "image" && isFinite(el.duration) ? el.duration : 10;
     const c = { media, el, kind, track: kind === "audio" ? "A1" : "V1", pos: 0, dur: 3, start: 0, end: max, max, speed: 1, vol: 100,
         filter: "none", bright: 100, contrast: 100, sat: 100, text: "", textColor: "#ffffff", textSize: 8, textY: 85,
-        fadeIn: 0, fadeOut: 0, keyOn: false, keyColor: "#00ff00", tol: 30, soft: 10, spill: 50, ...settings };
+        scale: 100, posX: 0, posY: 0, rot: 0, opacity: 100, fadeIn: 0, fadeOut: 0, keyOn: false, keyColor: "#00ff00", tol: 30, soft: 10, spill: 50, ...settings };
     if (kind === "video") { el.onseeked = () => draw(); c.thumb = frame(el); }
     if (kind === "image") c.thumb = media.url;
     if (kind === "audio") waveform(c);
@@ -223,9 +223,14 @@ function draw() {
         const w = c.el.videoWidth || c.el.naturalWidth, h = c.el.videoHeight || c.el.naturalHeight;
         if (!w) return;
         const s = Math.min(cv.width / w, cv.height / h);
-        g.globalAlpha = fade;
+        g.globalAlpha = fade * c.opacity / 100;
         g.filter = `brightness(${c.bright}%) contrast(${c.contrast}%) saturate(${c.sat}%)` + (c.filter === "none" ? "" : " " + c.filter);
-        g.drawImage(c.keyOn && gl ? keyed(c, w, h) : c.el, (cv.width - w * s) / 2, (cv.height - h * s) / 2, w * s, h * s);
+        const dw = w * s * c.scale / 100, dh = h * s * c.scale / 100;
+        g.save();
+        g.translate(cv.width * (0.5 + c.posX / 100), cv.height * (0.5 + c.posY / 100));
+        g.rotate(c.rot * Math.PI / 180);
+        g.drawImage(c.keyOn && gl ? keyed(c, w, h) : c.el, -dw / 2, -dh / 2, dw, dh);
+        g.restore();
         g.filter = "none";
         if (c.text) {
             g.font = `bold ${cv.width * c.textSize / 100}px sans-serif`;
@@ -359,7 +364,9 @@ function videoPanel() {
               select("speed", "Hız", { 0.25: "0.25x", 0.5: "0.5x", 1: "1x", 1.5: "1.5x", 2: "2x", 4: "4x" }) + range("vol", "Ses (%)", 0, 200, c.vol);
         const fades = num("fadeIn", "Fade in / geçiş (sn)", c.fadeIn) + num("fadeOut", "Fade out / geçiş (sn)", c.fadeOut);
         html = group({ video: "Video", image: "Fotoğraf", audio: "Ses" }[c.kind] + " klibi", timing + fades, true);
-        if (!isAudio(c)) html += group("Renk ve filtre", range("bright", "Parlaklık", 0, 200, c.bright) + range("contrast", "Kontrast", 0, 200, c.contrast) +
+        if (!isAudio(c)) html += group("Dönüştür", range("scale", "Boyut (%)", 10, 300, c.scale) + range("posX", "Yatay konum", -100, 100, c.posX) +
+                range("posY", "Dikey konum", -100, 100, c.posY) + range("rot", "Döndürme", -180, 180, c.rot) + range("opacity", "Opaklık", 0, 100, c.opacity) + "<p>Önizlemede sürükleyerek de taşıyabilirsin.</p>") +
+            group("Renk ve filtre", range("bright", "Parlaklık", 0, 200, c.bright) + range("contrast", "Kontrast", 0, 200, c.contrast) +
                 range("sat", "Doygunluk", 0, 200, c.sat) + select("filter", "Filtre", FILTERS)) +
             group("Metin", `<label>Metin<input type="text" id="text" value="${escapeHTML(c.text)}"></label>` + color("textColor", "Renk", c.textColor) +
                 range("textSize", "Boyut", 2, 25, c.textSize) + range("textY", "Yükseklik", 5, 95, c.textY)) +
