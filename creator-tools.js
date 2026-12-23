@@ -225,13 +225,12 @@
                 const overlayName = "reels-title.png", blob = await new Promise(resolve => overlay.toBlob(resolve, "image/png"));
                 await putFile(engine, api, new File([blob], overlayName, { type: "image/png" }), overlayName);
                 tempNames.push(overlayName);
-                filters.push("[0:v]" + vf + "[base];[base][1:v]overlay=0:0:shortest=1[v]");
+                const overlayInput = reelsMusicFile ? 2 : 1;
+                filters.push("[0:v]" + vf + "[base];[base][" + overlayInput + ":v]overlay=0:0:shortest=1[v]");
             } else args.push("-vf", vf);
             if (reelsMusicFile) {
-                const musicInput = overlay ? 2 : 1;
+                const musicInput = 1;
                 filters.push("[0:a]volume=1[original];[" + musicInput + ":a]volume=" + $("reels-music-volume").value + "[music];[original][music]amix=inputs=2:duration=first:dropout_transition=2,afade=t=in:st=0:d=" + Math.min(fade || 0.01,duration/2) + "[aout]");
-            } else if (fade > 0) {
-                filters.push("[0:a]afade=t=in:st=0:d=" + Math.min(fade,duration/2) + ",afade=t=out:st=" + Math.max(0,duration-fade) + ":d=" + Math.min(fade,duration/2) + "[aout]");
             }
             if (filters.length) {
                 args.push("-filter_complex", filters.join(";"));
