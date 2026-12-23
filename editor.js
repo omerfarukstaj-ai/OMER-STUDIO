@@ -6,8 +6,10 @@ const timeline = document.querySelector(".timeline-content");
 
 // ---------- Saklama (IndexedDB) ----------
 const dbReady = new Promise((ok, fail) => {
-    const r = indexedDB.open("pixora", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("media", { keyPath: "id" });
+    const r = indexedDB.open("pixora", 2);
+    r.onupgradeneeded = () => ["media", "projects"].forEach(n => {
+        if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: "id" });
+    });
     r.onsuccess = () => ok(r.result);
     r.onerror = () => fail(r.error);
 });

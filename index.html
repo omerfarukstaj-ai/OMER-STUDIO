@@ -59,7 +59,8 @@
                 </div>
 
                 <div class="topbar-actions">
-                                        <button class="export-btn">Dışa Aktar</button>
+                                        <button class="secondary-btn" id="save-btn">Projeyi kaydet</button>
+                    <button class="export-btn">Dışa Aktar</button>
                 </div>
             </header>
 
@@ -150,10 +151,13 @@
                             <div><label for="resize-height">Yükseklik (px)</label><input id="resize-height" type="number" min="1" max="12000" value="1080"></div>
                         </div>
                         <label for="resize-format">Dosya formatı</label>
-                        <select id="resize-format"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option></select>
-                        <button class="tool-upload-btn" id="resize-upload-btn">Fotoğraf seç</button>
-                        <input type="file" id="resize-input" accept="image/*" hidden>
-                        <button class="export-btn resize-download-btn" id="resize-download-btn" disabled>Boyutlandır ve indir</button>
+                        <select id="resize-format"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WEBP</option></select>
+                        <label for="resize-mode">Yerleştirme</label>
+                        <select id="resize-mode"><option value="crop">Ortadan kırp (tam ölçü)</option><option value="fit">Oranı koru (ölçüye sığdır)</option></select>
+                        <button class="tool-upload-btn" id="resize-upload-btn">Fotoğrafları seç</button>
+                        <input type="file" id="resize-input" accept="image/*" multiple hidden>
+                        <button class="export-btn resize-download-btn" id="resize-download-btn" disabled>Hepsini ZIP indir</button>
+                        <progress id="resize-progress" value="0" hidden></progress>
                         <p class="resize-status" id="resize-status">Önce bir fotoğraf seç.</p>
                     </div>
                     <div class="resizer-preview-panel">
@@ -162,6 +166,8 @@
                     </div>
                 </div>
             </section>
+
+            <section class="tool-page" id="library-page" hidden></section>
 
             <!-- TIMELINE -->
             <section class="timeline-panel">
@@ -199,6 +205,7 @@
     <script src="app.js"></script>
     <script src="tools.js"></script>
     <script src="editor.js"></script>
+    <script src="projects.js"></script>
 
 </body>
 </html>
