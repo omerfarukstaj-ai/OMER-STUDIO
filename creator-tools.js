@@ -235,9 +235,15 @@
             if (filters.length) {
                 args.push("-filter_complex", filters.join(";"));
                 if (overlay) args.push("-map", "[v]");
-                if (reelsMusicFile || fade > 0) args.push("-map", "[aout]");
+                if (reelsMusicFile) args.push("-map", "[aout]");
             }
-            if (!reelsMusicFile && fade <= 0) args.push("-map", "0:a?");
+            if (!reelsMusicFile) {
+                args.push("-map", "0:a?");
+                if (fade > 0) {
+                    const fadeDuration = Math.min(fade, duration / 2);
+                    args.push("-af", "afade=t=in:st=0:d=" + fadeDuration + ",afade=t=out:st=" + Math.max(0, duration - fadeDuration) + ":d=" + fadeDuration);
+                }
+            }
             args.push("-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", outputName);
             await engine.run(...args);
             const bytes = engine.FS("readFile", outputName), blobOut = new Blob([bytes], { type: "video/mp4" });
