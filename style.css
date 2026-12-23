@@ -635,3 +635,6 @@ figure button { background: #1d1d25; color: #fff; border: 1px solid var(--border
 .help th { text-align: left; padding: 4px 16px 4px 0; white-space: nowrap; }
 .help form { margin-top: 12px; } .help button { padding: 8px 14px; }
 .topbar-actions .secondary-btn { padding-inline: 12px; }
+
+.lane b { cursor: pointer; }
+.lane b.off { color: #ff5b6e; text-decoration: line-through; }

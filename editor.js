@@ -85,7 +85,7 @@ async function makeClip(media, settings = {}) {
     const max = kind !== "image" && isFinite(el.duration) ? el.duration : 10;
     const c = { media, el, kind, track: kind === "audio" ? "A1" : "V1", pos: 0, dur: 3, start: 0, end: max, max, speed: 1, vol: 100,
         filter: "none", bright: 100, contrast: 100, sat: 100, text: "", textColor: "#ffffff", textSize: 8, textY: 85,
-        scale: 100, posX: 0, posY: 0, rot: 0, opacity: 100, fadeIn: 0, fadeOut: 0, keyOn: false, keyColor: "#00ff00", tol: 30, soft: 10, spill: 50, ...settings };
+        scale: 100, posX: 0, posY: 0, rot: 0, opacity: 100, fx: "none", trans: "none", tdur: 0.6, fadeIn: 0, fadeOut: 0, keyOn: false, keyColor: "#00ff00", tol: 30, soft: 10, spill: 50, ...settings };
     if (kind === "video") { el.onseeked = () => draw(); c.thumb = frame(el); }
     if (kind === "image") c.thumb = media.url;
     if (kind === "audio") waveform(c);
@@ -203,6 +203,51 @@ function keyed(c, w, h) {
 }
 
 // ---------- Oynatma ----------
+const off = new Set();
+const TRANSITIONS = { none: "Yok", dissolve: "Çözülme", black: "Siyahtan", slide: "Yandan kay", up: "Alttan kay", zoom: "Yakınlaş", wipe: "Silme" };
+const EFFECTS = { none: "Yok", zoomin: "Yavaş yaklaş", zoomout: "Yavaş uzaklaş", shake: "Sarsıntı", blur: "Bulanık", vignette: "Vinyet", mirror: "Ayna", flip: "Dikey çevir" };
+function compose(c, local, fade) {
+    const w = c.el.videoWidth || c.el.naturalWidth, h = c.el.videoHeight || c.el.naturalHeight;
+    if (!w) return;
+    const p = c.trans !== "none" && c.tdur > 0 ? Math.min(1, local / c.tdur) : 1;
+    if (p < 1 && c.trans !== "black") {
+        const prev = clips.find(o => o !== c && o.track === c.track && Math.abs(o.pos + length(o) - c.pos) < 0.05);
+        if (prev) compose({ ...prev, trans: "none" }, length(prev), 1);
+    }
+    g.save();
+    if (c.trans === "slide") g.translate((1 - p) * cv.width, 0);
+    if (c.trans === "up") g.translate(0, (1 - p) * cv.height);
+    if (c.trans === "wipe") { g.beginPath(); g.rect(0, 0, cv.width * p, cv.height); g.clip(); }
+    g.globalAlpha = fade * (["dissolve", "black", "zoom"].includes(c.trans) ? p : 1);
+    const progress = local / length(c);
+    let z = c.trans === "zoom" ? 0.5 + p / 2 : 1;
+    if (c.fx === "zoomin") z *= 1 + 0.25 * progress;
+    if (c.fx === "zoomout") z *= 1.25 - 0.25 * progress;
+    const jitter = c.fx === "shake" ? cv.width * 0.01 : 0;
+    const s = Math.min(cv.width / w, cv.height / h) * c.scale / 100 * z, dw = w * s, dh = h * s;
+    g.save();
+    g.globalAlpha *= c.opacity / 100;
+    g.translate(cv.width * (0.5 + c.posX / 100) + Math.sin(local * 47) * jitter, cv.height * (0.5 + c.posY / 100) + Math.cos(local * 61) * jitter);
+    g.rotate(c.rot * Math.PI / 180);
+    g.scale(c.fx === "mirror" ? -1 : 1, c.fx === "flip" ? -1 : 1);
+    g.filter = `brightness(${c.bright}%) contrast(${c.contrast}%) saturate(${c.sat}%)` + (c.fx === "blur" ? ` blur(${cv.width / 150}px)` : "") + (c.filter === "none" ? "" : " " + c.filter);
+    g.drawImage(c.keyOn && gl ? keyed(c, w, h) : c.el, -dw / 2, -dh / 2, dw, dh);
+    g.restore();
+    if (c.fx === "vignette") {
+        const shade = g.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.3, cv.width / 2, cv.height / 2, cv.width * 0.65);
+        shade.addColorStop(0, "transparent");
+        shade.addColorStop(1, "#000c");
+        g.fillStyle = shade;
+        g.fillRect(0, 0, cv.width, cv.height);
+    }
+    if (c.text) {
+        g.font = `bold ${cv.width * c.textSize / 100}px sans-serif`;
+        g.textAlign = "center";
+        g.fillStyle = c.textColor;
+        g.fillText(c.text, cv.width / 2, cv.height * c.textY / 100);
+    }
+    g.restore();
+}
 function draw() {
     g.filter = "none";
     g.fillStyle = "#000";
@@ -215,30 +260,11 @@ function draw() {
         if (c.kind !== "image") {
             const want = c.start + (time - c.pos) * c.speed;
             c.el.playbackRate = c.speed;
-            c.el.gain.gain.value = c.vol / 100 * fade;
+            c.el.gain.gain.value = off.has(c.track) ? 0 : c.vol / 100 * fade;
             if (Math.abs(c.el.currentTime - want) > (timer ? 0.3 * c.speed : 0.05)) c.el.currentTime = want;
             if (timer && c.el.paused) c.el.play().catch(() => {});
         }
-        if (isAudio(c)) return;
-        const w = c.el.videoWidth || c.el.naturalWidth, h = c.el.videoHeight || c.el.naturalHeight;
-        if (!w) return;
-        const s = Math.min(cv.width / w, cv.height / h);
-        g.globalAlpha = fade * c.opacity / 100;
-        g.filter = `brightness(${c.bright}%) contrast(${c.contrast}%) saturate(${c.sat}%)` + (c.filter === "none" ? "" : " " + c.filter);
-        const dw = w * s * c.scale / 100, dh = h * s * c.scale / 100;
-        g.save();
-        g.translate(cv.width * (0.5 + c.posX / 100), cv.height * (0.5 + c.posY / 100));
-        g.rotate(c.rot * Math.PI / 180);
-        g.drawImage(c.keyOn && gl ? keyed(c, w, h) : c.el, -dw / 2, -dh / 2, dw, dh);
-        g.restore();
-        g.filter = "none";
-        if (c.text) {
-            g.font = `bold ${cv.width * c.textSize / 100}px sans-serif`;
-            g.textAlign = "center";
-            g.fillStyle = c.textColor;
-            g.fillText(c.text, cv.width / 2, cv.height * c.textY / 100);
-        }
-        g.globalAlpha = 1;
+        if (!isAudio(c) && !off.has(c.track)) compose(c, local, fade);
     });
     $("current-time").textContent = clock(time);
     $("duration").textContent = clock(total());
@@ -366,6 +392,7 @@ function videoPanel() {
         html = group({ video: "Video", image: "Fotoğraf", audio: "Ses" }[c.kind] + " klibi", timing + fades, true);
         if (!isAudio(c)) html += group("Dönüştür", range("scale", "Boyut (%)", 10, 300, c.scale) + range("posX", "Yatay konum", -100, 100, c.posX) +
                 range("posY", "Dikey konum", -100, 100, c.posY) + range("rot", "Döndürme", -180, 180, c.rot) + range("opacity", "Opaklık", 0, 100, c.opacity) + "<p>Önizlemede sürükleyerek de taşıyabilirsin.</p>") +
+            group("Geçiş ve efekt", select("trans", "Giriş geçişi", TRANSITIONS) + num("tdur", "Geçiş süresi (sn)", c.tdur) + select("fx", "Efekt", EFFECTS)) +
             group("Renk ve filtre", range("bright", "Parlaklık", 0, 200, c.bright) + range("contrast", "Kontrast", 0, 200, c.contrast) +
                 range("sat", "Doygunluk", 0, 200, c.sat) + select("filter", "Filtre", FILTERS)) +
             group("Metin", `<label>Metin<input type="text" id="text" value="${escapeHTML(c.text)}"></label>` + color("textColor", "Renk", c.textColor) +
@@ -378,7 +405,7 @@ function videoPanel() {
     tools(html, type ? `Videoyu dışa aktar (${type.includes("mp4") ? "MP4" : "WebM"})` : "Video dışa aktarma desteklenmiyor", exportTimeline);
     $("t-export").disabled = !type;
     if (!c) { $("v-res").value = setup.res; $("v-ratio").value = setup.ratio; $("v-fps").value = setup.fps; $("v-mbps").value = setup.mbps; }
-    else if (!isAudio(c)) $("filter").value = c.filter;
+    else if (!isAudio(c)) ["filter", "trans", "fx"].forEach(id => $(id).value = c[id]);
     if (c && c.kind !== "image") $("speed").value = c.speed;
     panel().oninput = e => {
         const { id, value, checked } = e.target;
@@ -391,7 +418,7 @@ function videoPanel() {
         }
         const n = +value;
         if (id === "keyOn") c.keyOn = checked;
-        else if (["filter", "text", "textColor", "keyColor"].includes(id)) c[id] = value;
+        else if (["filter", "trans", "fx", "text", "textColor", "keyColor"].includes(id)) c[id] = value;
         else if (id === "start") { if (value && n >= 0 && n < c.end) c.start = n; }
         else if (id === "end") { if (n > c.start && n <= c.max + 0.01) c.end = n; }
         else if (id === "dur") { if (n > 0) c.dur = n; }

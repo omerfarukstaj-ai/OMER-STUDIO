@@ -58,7 +58,7 @@ cv.onpointerdown = e => {
 };
 
 // ---------- Kısayollar ----------
-const SHORTCUTS = [["Boşluk", "Oynat / duraklat"], ["S veya Ctrl+B", "Klibi böl"], ["Delete", "Klibi sil"], ["Ctrl+Z", "Geri al"],
+const SHORTCUTS = [["Boşluk", "Oynat / duraklat"], ["S veya Ctrl+B", "Klibi böl"], ["Delete", "Klibi sil"], ["Shift+Delete", "Boşluk bırakmadan sil"], ["Ctrl+Z", "Geri al"],
     ["Ctrl+Y veya Ctrl+Shift+Z", "Yinele"], ["Ctrl+C / Ctrl+V", "Kopyala / oynatma çizgisine yapıştır"], ["Ctrl+D", "Çoğalt"],
     ["← →", "Bir kare geri / ileri"], ["Shift+← →", "1 saniye geri / ileri"], ["Home / End", "Başa / sona git"],
     ["+ / −", "Zaman çizgisini yakınlaştır / uzaklaştır"], ["N", "Snap aç / kapat"], ["Ctrl+S", "Projeyi kaydet"], ["Ctrl+E", "Dışa aktar"], ["Esc", "Seçimi kaldır / dışa aktarmayı iptal et"]];
