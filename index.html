@@ -26,6 +26,7 @@
                 <span class="section-title">EDİTÖR</span>
                 <button class="menu-item active" data-tab="photo"><span>▧</span> Fotoğraf</button>
                 <button class="menu-item" data-tab="video"><span>▶</span> Video</button>
+                <button class="menu-item" data-tab="converter"><span>⇄</span> Dönüştürme</button>
                 <span class="section-title">DİĞER</span>
 
                 <button class="menu-item" data-tab="media">
@@ -167,7 +168,17 @@
                 </div>
             </section>
 
-            <section class="tool-page" id="library-page" hidden></section>
+            <section class="tool-page converter-page" id="converter-page" hidden>
+    <div class="tool-heading"><h2>Dosya Dönüştürme</h2><p>Video, ses ve görsellerini farklı formatlara dönüştür.</p></div>
+    <div class="converter-shell">
+      <label class="converter-drop" id="converter-drop" for="converter-input"><span class="converter-upload-icon">⇧</span><strong>Dosyalarını buraya sürükle veya seç</strong><small>Birden fazla dosya ekleyebilirsin. İşlemler tarayıcında yapılır.</small><span class="converter-select">Dosya seç</span></label>
+      <input type="file" id="converter-input" accept="image/*,video/*,audio/*" multiple hidden>
+      <div class="converter-toolbar"><span id="converter-count">Henüz dosya eklenmedi</span><div><button class="converter-plain-btn" id="converter-clear" disabled>Listeyi temizle</button><button class="export-btn" id="converter-start" disabled>Dönüştür</button></div></div>
+      <div class="converter-list" id="converter-list"><div class="converter-empty">Dönüştürmek istediğin dosyalar burada görünecek.</div></div>
+      <p class="converter-note" id="converter-status">Video ve ses dönüşümleri FFmpeg ile, görsel dönüşümleri tarayıcı ile yapılır. Büyük dosyalar daha fazla bellek kullanabilir.</p>
+    </div>
+  </section>
+  <section class="tool-page" id="library-page" hidden></section>
 
             <!-- TIMELINE -->
             <section class="timeline-panel">
@@ -209,6 +220,7 @@
     <script src="projects.js"></script>
     <script src="pro.js"></script>
     <script src="studio.js"></script>
+    <script src="converter.js"></script>
 
 </body>
 </html>
