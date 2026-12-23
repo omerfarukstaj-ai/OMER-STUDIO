@@ -661,3 +661,34 @@ figure button { background: #1d1d25; color: #fff; border: 1px solid var(--border
 .converter-item progress{grid-column:1/-1;width:100%;height:5px;accent-color:var(--accent)}.converter-item .converter-state{grid-column:1/-1;color:var(--muted);font-size:10px}
 .converter-note{margin-top:14px;color:var(--muted);font-size:10px;line-height:1.6}
 @media(max-width:760px){.converter-item{grid-template-columns:minmax(0,1fr) 110px}.converter-item-actions{grid-column:1/-1;justify-content:flex-start}.converter-toolbar{align-items:flex-start;flex-direction:column}.converter-toolbar>div{width:100%}}
+
+
+/* OTOMATIK TURKCE ALTYAZI */
+.subtitle-shell{max-width:1100px;margin:24px auto 0}
+.subtitle-upload{min-height:190px;border:1px dashed #62558f;border-radius:12px;background:linear-gradient(145deg,rgba(139,117,255,.10),rgba(27,28,34,.75));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;cursor:pointer;padding:22px;transition:.2s}
+.subtitle-upload.dragover{border-color:var(--accent);background:rgba(139,117,255,.18)}
+.subtitle-upload-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:rgba(139,117,255,.18);color:var(--accent);font-size:17px;font-weight:800}
+.subtitle-upload strong{font-size:14px}.subtitle-upload small,.subtitle-actions small,.subtitle-results-head small{color:var(--muted);font-size:11px}
+.subtitle-select{margin-top:6px;padding:10px 18px;border-radius:7px;background:var(--accent);color:#fff;font-size:12px;font-weight:600}
+.subtitle-video-wrap{margin-top:16px;padding:14px;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+.subtitle-video-wrap video{display:block;width:100%;max-height:420px;background:#08090c;border-radius:7px}
+.subtitle-file-name{margin-top:9px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.subtitle-actions{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px;padding:16px;background:var(--panel);border:1px solid var(--border);border-radius:9px}
+.subtitle-actions>div{display:grid;gap:6px}.subtitle-actions strong{font-size:12px}
+.subtitle-actions button{min-height:40px;padding:0 18px;border-radius:7px}
+.subtitle-actions button:disabled{opacity:.4;cursor:not-allowed}
+#subtitle-progress{display:block;width:100%;height:6px;margin-top:14px;accent-color:var(--accent)}
+.subtitle-status{margin-top:12px;color:var(--muted);font-size:11px;line-height:1.6}
+.subtitle-results{margin-top:24px}
+.subtitle-results-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.subtitle-results-head h3{font-size:14px;margin-bottom:5px}
+.subtitle-downloads{display:flex;flex-wrap:wrap;gap:7px}
+.subtitle-downloads button{min-height:34px;padding:0 12px;border-radius:6px;font-size:11px}
+.subtitle-secondary{background:var(--panel-light);border:1px solid var(--border);color:var(--text)}
+.subtitle-list{display:grid;gap:9px}
+.subtitle-row{display:grid;grid-template-columns:75px 75px minmax(0,1fr) 34px;gap:8px;align-items:start;padding:11px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.subtitle-row input,.subtitle-row textarea{width:100%;min-width:0;background:var(--panel-light);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:8px;font:inherit;font-size:11px}
+.subtitle-row textarea{min-height:54px;resize:vertical;line-height:1.5}
+.subtitle-row button{height:32px;background:transparent;border:1px solid var(--border);border-radius:5px;color:#ff7b86;cursor:pointer}
+.subtitle-hint,.subtitle-note{margin-top:12px;color:var(--muted);font-size:10px;line-height:1.6}
+@media(max-width:760px){.subtitle-actions,.subtitle-results-head{align-items:stretch;flex-direction:column}.subtitle-actions button{width:100%}.subtitle-row{grid-template-columns:1fr 1fr 34px}.subtitle-row textarea{grid-column:1/3;grid-row:2}.subtitle-row button{grid-column:3;grid-row:1}}
