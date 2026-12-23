@@ -607,3 +607,22 @@ figure { display: grid; gap: 6px; width: 160px; padding: 8px; border: 1px solid 
 figure img, #resizer-preview figure img { width: 100%; height: 100px; object-fit: contain; }
 figure button { background: #1d1d25; color: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 6px; cursor: pointer; }
 #resize-progress { width: 100%; }
+
+/* Çok katmanlı zaman çizgisi */
+.timeline-panel { height: 270px; min-height: 270px; display: flex; flex-direction: column; }
+.timeline-header { display: none; }
+.timeline-content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.tl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 11px; }
+.tl-bar button { background: #1d1d25; color: #fff; border: 1px solid var(--border); border-radius: 5px; padding: 5px 10px; }
+.tl-scroll { flex: 1; overflow: auto; }
+.tl-body { position: relative; min-width: 100%; }
+.ruler { position: relative; height: 18px; font-size: 9px; color: var(--muted); cursor: pointer; touch-action: none; }
+.ruler span { position: absolute; border-left: 1px solid var(--border); padding-left: 2px; }
+.lane { position: relative; height: 36px; border-top: 1px solid var(--border); }
+.lane b { position: sticky; left: 0; z-index: 2; display: inline-block; width: 30px; line-height: 35px; font-size: 10px; background: var(--panel); }
+.lane .clip { position: absolute; top: 2px; height: 32px; box-sizing: border-box; background-size: auto 100%; background-color: #2a2640; touch-action: none; user-select: none; }
+.lane .clip.audio { background-color: #173b35; background-size: 100% 100%; }
+.clip span { font-size: 9px; background: #0009; padding: 1px 4px; pointer-events: none; }
+.clip i { position: absolute; top: 0; bottom: 0; width: 7px; background: #fff5; cursor: ew-resize; }
+.clip i[data-edge=l] { left: 0; } .clip i[data-edge=r] { right: 0; }
+#playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff5b6e; pointer-events: none; }

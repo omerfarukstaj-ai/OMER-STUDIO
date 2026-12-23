@@ -1,5 +1,5 @@
 // PIXORA STUDIO - Ayrı Fotoğraf/Video sayfaları, zaman çizelgesi ve medya saklama
-let mode = "photo", clips = [], current = null, music = null, time = 0, timer = null, recorder = null, audioCtx;
+let mode = "photo", clips = [], current = null, time = 0, timer = null, recorder = null, audioCtx;
 const setup = { res: 720, ratio: "16:9", musicVol: 80 };
 const cv = document.createElement("canvas"), g = cv.getContext("2d");
 const timeline = document.querySelector(".timeline-content");
@@ -36,13 +36,8 @@ renderMedia = () => {
         del.title = "Sil";
         del.onclick = async e => {
             e.stopPropagation();
-            pause();
-            mediaFiles = mediaFiles.filter(x => x !== m);
-            clips = clips.filter(c => c.media !== m);
-            if (music?.media === m) music = null;
-            if (!clips.includes(current)) current = null;
+            removeMedia(m);
             (await store()).delete(m.id);
-            if (selectedMedia === m) selectedMedia = null;
             renderMedia();
             show();
         };
@@ -56,7 +51,21 @@ selectMedia = id => {
     else if (m.type.startsWith("image/")) pick(id);
 };
 
-// ---------- Klipler ----------
+// ---------- Klipler ve katmanlar ----------
+const TRACKS = ["V3", "V2", "V1", "A1", "A2"];
+let pps = 40, snap = true;
+const kindOf = m => m.type.split("/")[0];
+const isAudio = c => c.kind === "audio";
+const length = c => c.kind === "image" ? c.dur : (c.end - c.start) / c.speed;
+const total = () => Math.max(0, ...clips.map(c => c.pos + length(c)));
+const event = (el, name) => new Promise(ok => { el[name] = ok; el.onerror = ok; });
+function removeMedia(m) {
+    pause();
+    mediaFiles = mediaFiles.filter(x => x !== m);
+    clips = clips.filter(c => c.media !== m);
+    if (!clips.includes(current)) current = null;
+    if (selectedMedia === m) selectedMedia = null;
+}
 function element(media) {
     const kind = media.type.split("/")[0];
     const el = document.createElement(kind === "image" ? "img" : kind);
@@ -70,63 +79,167 @@ function element(media) {
     }
     return el;
 }
-const length = c => c.video ? (c.end - c.start) / c.speed : c.dur;
-const total = () => clips.reduce((s, c) => s + length(c), 0);
-async function addClip(media, index = clips.length) {
-    if (recorder) return;
+async function makeClip(media, settings = {}) {
+    const kind = kindOf(media), el = element(media);
+    await event(el, kind === "image" ? "onload" : "onloadeddata");
+    const max = kind !== "image" && isFinite(el.duration) ? el.duration : 10;
+    const c = { media, el, kind, track: kind === "audio" ? "A1" : "V1", pos: 0, dur: 3, start: 0, end: max, max, speed: 1, vol: 100,
+        filter: "none", bright: 100, contrast: 100, sat: 100, text: "", textColor: "#ffffff", textSize: 8, textY: 85,
+        keyOn: false, keyColor: "#00ff00", tol: 30, soft: 10, spill: 50, ...settings };
+    if (kind === "video") { el.onseeked = () => draw(); c.thumb = frame(el); }
+    if (kind === "image") c.thumb = media.url;
+    if (kind === "audio") waveform(c);
+    return c;
+}
+function frame(el) {
+    const t = document.createElement("canvas");
+    t.width = 96; t.height = 54;
+    t.getContext("2d").drawImage(el, 0, 0, 96, 54);
+    return t.toDataURL();
+}
+async function waveform(c) {
+    try {
+        const data = (await audioCtx.decodeAudioData(await c.media.file.arrayBuffer())).getChannelData(0);
+        const t = document.createElement("canvas"), x = t.getContext("2d");
+        t.width = 600; t.height = 40; x.fillStyle = "#7ee0c3";
+        const step = Math.floor(data.length / 600);
+        for (let i = 0; i < 600; i++) {
+            let peak = 0;
+            for (let j = 0; j < step; j += 20) peak = Math.max(peak, Math.abs(data[i * step + j]));
+            x.fillRect(i, 20 - peak * 20, 1, peak * 40 + 1);
+        }
+        c.thumb = t.toDataURL();
+        renderTimeline();
+    } catch { /* dalga formu çıkarılamadı */ }
+}
+// Aynı katmanda çakışmayı önler: klibi ilk boş yere kaydırır.
+function place(c) {
+    for (const o of clips.filter(o => o !== c && o.track === c.track).sort((a, b) => a.pos - b.pos))
+        if (c.pos < o.pos + length(o) - 0.001 && c.pos + length(c) > o.pos + 0.001) c.pos = o.pos + length(o);
+}
+async function addClip(media, track, pos) {
+    if (recorder || !media) return;
     pause();
-    const el = element(media);
-    if (media.type.startsWith("audio/")) {
-        music = { media, el };
-    } else {
-        const video = media.type.startsWith("video/");
-        await new Promise(ok => { el[video ? "onloadeddata" : "onload"] = ok; el.onerror = ok; });
-        const end = video && isFinite(el.duration) ? el.duration : 10;
-        current = { media, el, video, dur: 3, start: 0, end, max: end, speed: 1, vol: 100, filter: "none", bright: 100 };
-        clips.splice(index, 0, current);
-        if (video) el.onseeked = () => draw();
-    }
+    audioCtx ||= new AudioContext();
+    const c = await makeClip(media);
+    if (track && track.startsWith("A") === isAudio(c)) c.track = track;
+    c.pos = pos ?? Math.max(0, ...clips.filter(o => o.track === c.track).map(o => o.pos + length(o)));
+    place(c);
+    clips.push(c);
+    current = c;
+    show();
+}
+async function copyClip(c, changes) {
+    const { media, el, kind, thumb, ...settings } = c;
+    const copy = await makeClip(media, { ...settings, ...changes });
+    clips.push(copy);
+    return copy;
+}
+async function split() {
+    const c = current, local = c ? time - c.pos : 0;
+    if (!c || local < 0.1 || local > length(c) - 0.1) return status("Bölmek için oynatma çizgisini seçili klibin içine getir.");
+    pause();
+    const cutAt = c.start + local * c.speed;
+    const right = await copyClip(c, c.kind === "image" ? { pos: time, dur: c.dur - local } : { pos: time, start: cutAt });
+    if (c.kind === "image") c.dur = local; else c.end = cutAt;
+    current = right;
+    show();
+}
+async function duplicate() {
+    if (!current) return;
+    pause();
+    const copy = await copyClip(current, { pos: current.pos + length(current) });
+    place(copy);
+    current = copy;
+    show();
+}
+function remove() {
+    if (!current) return;
+    pause();
+    clips = clips.filter(c => c !== current);
+    current = null;
     show();
 }
 
-// ---------- Oynatma ----------
-function active() {
-    let from = 0;
-    for (const c of clips) {
-        if (time < from + length(c)) return [c, time - from];
-        from += length(c);
-    }
-    const last = clips.at(-1);
-    return last ? [last, length(last)] : [null, 0];
+// ---------- Keylight (WebGL) ----------
+const glCanvas = document.createElement("canvas"), gl = glCanvas.getContext("webgl");
+if (gl) {
+    const program = gl.createProgram();
+    [[gl.VERTEX_SHADER, "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x+1.,1.-p.y)/2.;gl_Position=vec4(p,0,1);}"],
+    [gl.FRAGMENT_SHADER, `precision mediump float;varying vec2 v;uniform sampler2D s;uniform vec3 key;uniform float tol,soft,spill;
+    vec3 ycc(vec3 c){float y=dot(c,vec3(.299,.587,.114));return vec3(y,(c.b-y)*.565,(c.r-y)*.713);}
+    void main(){vec4 t=texture2D(s,v);vec3 c=t.rgb,a=ycc(c),k=ycc(key);
+    float w=length(k.yz)>.1?.15:1.;float d=length(vec3((a.x-k.x)*w,a.yz-k.yz));
+    float al=smoothstep(tol,tol+soft+.001,d)*t.a;
+    if(length(k.yz)>.1){if(key.g>=key.r&&key.g>=key.b)c.g=mix(c.g,min(c.g,max(c.r,c.b)),spill);
+    else if(key.b>=key.r)c.b=mix(c.b,min(c.b,max(c.r,c.g)),spill);else c.r=mix(c.r,min(c.r,max(c.g,c.b)),spill);}
+    gl_FragColor=vec4(c*al,al);}`]].forEach(([type, source]) => {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+    });
+    gl.linkProgram(program);
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(p => gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    var uniform = n => gl.getUniformLocation(program, n);
 }
+function keyed(c, w, h) {
+    glCanvas.width = w; glCanvas.height = h;
+    gl.viewport(0, 0, w, h);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c.el);
+    gl.uniform3f(uniform("key"), ...[1, 3, 5].map(i => parseInt(c.keyColor.substr(i, 2), 16) / 255));
+    gl.uniform1f(uniform("tol"), c.tol / 200);
+    gl.uniform1f(uniform("soft"), c.soft / 200);
+    gl.uniform1f(uniform("spill"), c.spill / 100);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return glCanvas;
+}
+
+// ---------- Oynatma ----------
 function draw() {
     g.filter = "none";
     g.fillStyle = "#000";
     g.fillRect(0, 0, cv.width, cv.height);
-    const [c, local] = active();
-    clips.forEach(x => { if (x.video && x !== c) x.el.pause(); });
-    if (c) {
-        if (c.video) {
-            const want = c.start + local * c.speed;
+    const active = c => time >= c.pos && time < c.pos + length(c) || (c.pos + length(c) === total() && time >= total());
+    [...clips].sort((a, b) => TRACKS.indexOf(b.track) - TRACKS.indexOf(a.track)).forEach(c => {
+        if (!active(c)) { if (c.kind !== "image") c.el.pause(); return; }
+        if (c.kind !== "image") {
+            const want = c.start + (time - c.pos) * c.speed;
             c.el.playbackRate = c.speed;
             c.el.gain.gain.value = c.vol / 100;
             if (Math.abs(c.el.currentTime - want) > (timer ? 0.3 * c.speed : 0.05)) c.el.currentTime = want;
             if (timer && c.el.paused) c.el.play().catch(() => {});
         }
+        if (isAudio(c)) return;
         const w = c.el.videoWidth || c.el.naturalWidth, h = c.el.videoHeight || c.el.naturalHeight;
+        if (!w) return;
         const s = Math.min(cv.width / w, cv.height / h);
-        g.filter = `brightness(${c.bright}%)` + (c.filter === "none" ? "" : " " + c.filter);
-        if (w) g.drawImage(c.el, (cv.width - w * s) / 2, (cv.height - h * s) / 2, w * s, h * s);
-    }
+        g.filter = `brightness(${c.bright}%) contrast(${c.contrast}%) saturate(${c.sat}%)` + (c.filter === "none" ? "" : " " + c.filter);
+        g.drawImage(c.keyOn && gl ? keyed(c, w, h) : c.el, (cv.width - w * s) / 2, (cv.height - h * s) / 2, w * s, h * s);
+        g.filter = "none";
+        if (c.text) {
+            g.font = `bold ${cv.width * c.textSize / 100}px sans-serif`;
+            g.textAlign = "center";
+            g.fillStyle = c.textColor;
+            g.fillText(c.text, cv.width / 2, cv.height * c.textY / 100);
+        }
+    });
     $("current-time").textContent = clock(time);
     $("duration").textContent = clock(total());
-    if ($("t-seek")) { $("t-seek").max = total(); $("t-seek").value = time; }
+    const head = document.getElementById("playhead");
+    if (head) head.style.left = 36 + time * pps + "px";
 }
 function pause() {
     clearInterval(timer);
     timer = null;
-    clips.forEach(c => c.video && c.el.pause());
-    music?.el.pause();
+    clips.forEach(c => c.kind !== "image" && c.el.pause());
     if (recorder?.state === "recording") recorder.stop();
     $("play-btn").textContent = "▶";
 }
@@ -135,12 +248,7 @@ async function play() {
     audioCtx ||= new AudioContext();
     await audioCtx.resume();
     if (time >= total()) time = 0;
-    if (music) {
-        music.el.currentTime = time % (music.el.duration || 1);
-        music.el.loop = true;
-        music.el.gain.gain.value = setup.musicVol / 100;
-        music.el.play();
-    }
+    clips.forEach(c => { if (c.kind !== "image" && c.pos > time) c.el.currentTime = c.start; });
     let last = performance.now();
     timer = setInterval(() => {
         const now = performance.now();
@@ -152,86 +260,131 @@ async function play() {
     $("play-btn").textContent = "❚❚";
 }
 
-// ---------- Zaman çizelgesi ----------
+// ---------- Zaman çizgisi ----------
 function renderTimeline() {
-    timeline.innerHTML = `<input type="range" id="t-seek" min="0" step="0.05" aria-label="Zaman"><div class="clips"></div>`;
-    const row = timeline.lastChild;
-    clips.forEach((c, i) => {
-        const b = document.createElement("button");
-        b.className = "clip" + (c === current ? " selected" : "");
-        b.style.width = Math.max(70, length(c) * 30) + "px";
-        b.textContent = `${i + 1}. ${c.media.name} (${length(c).toFixed(1)} sn)`;
-        b.draggable = true;
-        b.ondragstart = e => e.dataTransfer.setData("clip", i);
-        b.onclick = () => { pause(); current = c; time = clips.slice(0, i).reduce((s, x) => s + length(x), 0) + 0.01; show(); };
-        row.appendChild(b);
+    const scroll = timeline.querySelector(".tl-scroll")?.scrollLeft || 0;
+    const seconds = Math.ceil(total()) + 10, step = pps < 25 ? 5 : 1;
+    timeline.innerHTML = `<div class="tl-bar"><button id="tl-split">Böl</button><button id="tl-copy">Çoğalt</button><button id="tl-del">Sil</button>
+        <label><input type="checkbox" id="tl-snap" ${snap ? "checked" : ""}> Snap</label>
+        <label>Yakınlaştır <input type="range" id="tl-zoom" min="10" max="150" value="${pps}"></label></div>
+        <div class="tl-scroll"><div class="tl-body" style="width:${36 + seconds * pps}px"><div class="ruler">${
+        Array.from({ length: Math.ceil(seconds / step) }, (_, i) => `<span style="left:${36 + i * step * pps}px">${i * step}s</span>`).join("")}</div>${
+        TRACKS.map(t => `<div class="lane" data-track="${t}"><b>${t}</b></div>`).join("")}<div id="playhead"></div></div></div>`;
+    clips.forEach(c => {
+        const el = document.createElement("div");
+        el.className = `clip ${c.kind}` + (c === current ? " selected" : "");
+        el.style.left = 36 + c.pos * pps + "px";
+        el.style.width = length(c) * pps + "px";
+        if (c.thumb) el.style.backgroundImage = `url(${c.thumb})`;
+        el.innerHTML = `<i data-edge="l"></i><span>${escapeHTML(c.media.name)}</span><i data-edge="r"></i>`;
+        el.onpointerdown = e => drag(e, c, el);
+        timeline.querySelector(`[data-track="${c.track}"]`).appendChild(el);
     });
-    if (!clips.length) row.textContent = "Medyaya tıkla veya buraya sürükle.";
-    if (music) row.insertAdjacentHTML("afterend", `<small>Müzik: ${escapeHTML(music.media.name)}</small>`);
-    $("t-seek").oninput = e => { const t = +e.target.value; pause(); time = t; draw(); };
+    $("tl-split").onclick = split;
+    $("tl-copy").onclick = duplicate;
+    $("tl-del").onclick = remove;
+    $("tl-snap").onchange = e => snap = e.target.checked;
+    $("tl-zoom").onchange = e => { pps = +e.target.value; renderTimeline(); };
+    const ruler = timeline.querySelector(".ruler");
+    ruler.onpointerdown = e => {
+        pause();
+        const seek = ev => { time = Math.max(0, Math.min(total(), (ev.clientX - ruler.getBoundingClientRect().left - 36) / pps)); draw(); };
+        seek(e);
+        follow(seek);
+    };
+    timeline.querySelectorAll(".lane").forEach(lane => lane.onclick = e => { if (e.target === lane) { current = null; show(); } });
+    timeline.querySelector(".tl-scroll").scrollLeft = scroll;
     document.querySelector(".timeline-header span").textContent = clock(total());
+    draw();
 }
-function move(from, to) {
-    if (to < 0 || to >= clips.length) return;
-    clips.splice(to, 0, clips.splice(from, 1)[0]);
-    show();
+function follow(move, done = () => {}) {
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); done(); };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+}
+function drag(e, c, el) {
+    e.preventDefault();
+    pause();
+    const edge = e.target.dataset.edge, x = e.clientX, o = { pos: c.pos, start: c.start, end: c.end, dur: c.dur };
+    const points = [0, time, ...clips.filter(k => k !== c).flatMap(k => [k.pos, k.pos + length(k)])];
+    const near = v => (snap && points.find(p => Math.abs(p - v) * pps < 8)) ?? v;
+    current = c;
+    follow(ev => {
+        const d = (ev.clientX - x) / pps, len = c.kind === "image" ? o.dur : (o.end - o.start) / c.speed;
+        if (edge === "r") {
+            const right = near(o.pos + len + d), n = Math.max(0.2, right - o.pos);
+            if (c.kind === "image") c.dur = n; else c.end = Math.min(c.max, o.start + n * c.speed);
+        } else if (edge === "l") {
+            let delta = Math.max(-o.pos, Math.min(len - 0.2, near(o.pos + d) - o.pos));
+            if (c.kind !== "image") { delta = Math.max(delta, -o.start / c.speed); c.start = o.start + delta * c.speed; }
+            else c.dur = o.dur - delta;
+            c.pos = o.pos + delta;
+        } else {
+            let p = near(o.pos + d);
+            if (p === o.pos + d) p = near(o.pos + d + len) - len;
+            c.pos = Math.max(0, p);
+            const lane = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".lane");
+            if (lane && lane.dataset.track.startsWith("A") === isAudio(c)) { c.track = lane.dataset.track; lane.appendChild(el); }
+        }
+        el.style.left = 36 + c.pos * pps + "px";
+        el.style.width = length(c) * pps + "px";
+    }, () => { place(c); show(); });
 }
 document.addEventListener("drop", e => {
-    const id = e.dataTransfer.getData("media"), from = e.dataTransfer.getData("clip");
-    const target = e.target.closest(".clip"), index = target ? [...target.parentNode.children].indexOf(target) : clips.length;
-    if (from && e.target.closest(".timeline-panel")) move(+from, Math.min(index, clips.length - 1));
+    const id = e.dataTransfer.getData("media");
     if (!id) return;
-    const m = mediaFiles.find(x => x.id === id);
-    if (mode === "video" && e.target.closest(".timeline-panel, .preview-panel")) addClip(m, index);
+    const lane = e.target.closest(".lane");
+    if (mode === "video" && e.target.closest(".timeline-panel, .preview-panel"))
+        addClip(mediaFiles.find(x => x.id === id), lane?.dataset.track, lane ? Math.max(0, (e.clientX - lane.getBoundingClientRect().left - 36) / pps) : undefined);
     else if (mode === "photo" && e.target.closest(".preview-panel")) selectMedia(id);
 });
 
-// ---------- Video ayarları ----------
-const field = (id, label, value, max) => `<label>${label}<input type="number" id="${id}" min="0" step="0.1" max="${max}" value="${value}"></label>`;
+// ---------- Klip özellikleri ----------
+const num = (id, label, value) => `<label>${label}<input type="number" id="${id}" min="0" step="0.1" value="${+value.toFixed(2)}"></label>`;
+const color = (id, label, value) => `<label>${label}<input type="color" id="${id}" value="${value}"></label>`;
+const group = (title, body, open) => `<details ${open ? "open" : ""}><summary>${title}</summary>${body}</details>`;
 function videoPanel() {
-    const c = current;
-    let html = `<details open><summary>Proje</summary>` +
-        select("v-res", "Çözünürlük", { 720: "720p", 1080: "1080p", 1440: "1440p", 2160: "4K" }) +
-        select("v-ratio", "Oran", { "16:9": "16:9", "9:16": "9:16", "1:1": "1:1" }) + `</details>`;
-    if (c) html += `<details open><summary>Seçili klip</summary>` +
-        (c.video ? field("c-start", "Başlangıç (sn)", c.start.toFixed(1), c.max) + field("c-end", "Bitiş (sn)", c.end.toFixed(1), c.max) +
-            select("c-speed", "Hız", { 0.25: "0.25x", 0.5: "0.5x", 1: "1x", 1.5: "1.5x", 2: "2x", 4: "4x" }) + range("c-vol", "Ses (%)", 0, 200, c.vol)
-            : field("c-dur", "Ekranda kalma süresi (sn)", c.dur, 600)) +
-        select("c-filter", "Filtre", FILTERS) + range("c-bright", "Parlaklık", 0, 200, c.bright) +
-        `<div class="row"><button id="c-left">← Öne al</button><button id="c-right">Sona al →</button><button id="c-del">Kaldır</button></div></details>`;
-    html += `<details open><summary>Müzik</summary>` + (music ? range("m-vol", "Müzik sesi (%)", 0, 200, setup.musicVol) + `<button class="secondary-btn" id="m-del">Müziği kaldır</button>`
-        : "<p>Medya panelinden bir ses dosyasına tıkla.</p>") + "</details>";
-    tools(html, "Videoyu dışa aktar", exportTimeline);
-    $("v-res").value = setup.res;
-    $("v-ratio").value = setup.ratio;
-    if (c) { $("c-filter").value = c.filter; if (c.video) $("c-speed").value = c.speed; }
-    panel().oninput = e => {
-        const { id, value } = e.target;
-        pause();
-        if (id === "v-res") setup.res = +value;
-        if (id === "v-ratio") setup.ratio = value;
-        if (id === "m-vol") setup.musicVol = +value;
-        if (id.startsWith("v-")) size();
-        if (c) {
-            const n = +value;
-            if (id === "c-start" && n >= 0 && n < c.end) c.start = n;
-            if (id === "c-end" && n > c.start && n <= c.max + 0.1) c.end = n;
-            if (id === "c-dur" && n > 0) c.dur = n;
-            if (id === "c-speed") c.speed = n;
-            if (id === "c-vol") c.vol = n;
-            if (id === "c-bright") c.bright = n;
-            if (id === "c-filter") c.filter = value;
-        }
-        time = Math.min(time, total());
-        renderTimeline();
-        draw();
-    };
-    if (c) {
-        $("c-left").onclick = () => move(clips.indexOf(c), clips.indexOf(c) - 1);
-        $("c-right").onclick = () => move(clips.indexOf(c), clips.indexOf(c) + 1);
-        $("c-del").onclick = () => { pause(); clips.splice(clips.indexOf(c), 1); current = clips[0] || null; time = 0; show(); };
+    const c = current, type = ["video/mp4", "video/webm"].find(t => window.MediaRecorder?.isTypeSupported(t));
+    let html = "";
+    if (!c) html = group("Proje", select("v-res", "Çözünürlük", { 720: "720p", 1080: "1080p", 1440: "1440p", 2160: "4K" }) +
+        select("v-ratio", "Oran", { "16:9": "16:9", "9:16": "9:16", "1:1": "1:1" }), true) + "<p>Ayarlamak için bir klip seç.</p>";
+    else {
+        const timing = c.kind === "image" ? num("dur", "Süre (sn)", c.dur)
+            : num("start", "Başlangıç (sn)", c.start) + num("end", "Bitiş (sn)", c.end) +
+              select("speed", "Hız", { 0.25: "0.25x", 0.5: "0.5x", 1: "1x", 1.5: "1.5x", 2: "2x", 4: "4x" }) + range("vol", "Ses (%)", 0, 200, c.vol);
+        html = group({ video: "Video", image: "Fotoğraf", audio: "Ses" }[c.kind] + " klibi", timing, true);
+        if (!isAudio(c)) html += group("Renk ve filtre", range("bright", "Parlaklık", 0, 200, c.bright) + range("contrast", "Kontrast", 0, 200, c.contrast) +
+                range("sat", "Doygunluk", 0, 200, c.sat) + select("filter", "Filtre", FILTERS)) +
+            group("Metin", `<label>Metin<input type="text" id="text" value="${escapeHTML(c.text)}"></label>` + color("textColor", "Renk", c.textColor) +
+                range("textSize", "Boyut", 2, 25, c.textSize) + range("textY", "Yükseklik", 5, 95, c.textY)) +
+            group("Keylight (arka plan kaldırma)", gl ? `<label class="row"><input type="checkbox" id="keyOn" ${c.keyOn ? "checked" : ""}>Keylight açık</label>` +
+                color("keyColor", "Kaldırılacak renk", c.keyColor) + `<div class="row"><button data-key="#00ff00">Yeşil ekran</button><button data-key="#0000ff">Mavi ekran</button></div>` +
+                range("tol", "Tolerans", 0, 100, c.tol) + range("soft", "Kenar yumuşatma", 0, 100, c.soft) + range("spill", "Renk taşmasını azaltma", 0, 100, c.spill) +
+                "<p>Arka plan için fotoğraf veya videoyu alt katmana (V1) koy, bu klibi V2’ye taşı.</p>" : "<p>Bu tarayıcıda WebGL yok.</p>", c.keyOn);
     }
-    if (music) $("m-del").onclick = () => { pause(); music = null; show(); };
+    tools(html, type ? `Videoyu dışa aktar (${type.includes("mp4") ? "MP4" : "WebM"})` : "Video dışa aktarma desteklenmiyor", exportTimeline);
+    $("t-export").disabled = !type;
+    if (!c) { $("v-res").value = setup.res; $("v-ratio").value = setup.ratio; }
+    else if (!isAudio(c)) $("filter").value = c.filter;
+    if (c && c.kind !== "image") $("speed").value = c.speed;
+    panel().oninput = e => {
+        const { id, value, checked } = e.target;
+        pause();
+        if (id === "v-res" || id === "v-ratio") {
+            setup[id === "v-res" ? "res" : "ratio"] = id === "v-res" ? +value : value;
+            size();
+            return draw();
+        }
+        const n = +value;
+        if (id === "keyOn") c.keyOn = checked;
+        else if (["filter", "text", "textColor", "keyColor"].includes(id)) c[id] = value;
+        else if (id === "start") { if (value && n >= 0 && n < c.end) c.start = n; }
+        else if (id === "end") { if (n > c.start && n <= c.max + 0.01) c.end = n; }
+        else if (id === "dur") { if (n > 0) c.dur = n; }
+        else c[id] = n;
+        if (["start", "end", "dur", "speed"].includes(id)) { place(c); renderTimeline(); } else draw();
+    };
+    panel().querySelectorAll("[data-key]").forEach(b => b.onclick = () => { c.keyColor = b.dataset.key; c.keyOn = true; videoPanel(); draw(); });
 }
 function size() {
     const [w, h] = setup.ratio.split(":").map(Number);
@@ -247,7 +400,7 @@ async function exportTimeline() {
     audioCtx ||= new AudioContext();
     const type = ["video/mp4", "video/webm"].find(t => MediaRecorder.isTypeSupported(t));
     const dest = audioCtx.createMediaStreamDestination();
-    const gains = [...clips, music].filter(x => x?.el.gain).map(x => x.el.gain);
+    const gains = clips.filter(x => x.el.gain).map(x => x.el.gain);
     gains.forEach(n => n.connect(dest));
     const stream = cv.captureStream(30);
     dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));

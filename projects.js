@@ -63,42 +63,23 @@ q("preset-size").onchange = e => {
 };
 q("resize-width").oninput = q("resize-height").oninput = () => { q("preset-size").value = "custom"; sizeLabel(); };
 q("resize-download-btn").onclick = async () => {
-    const button = q("resize-download-btn"), bar = q("resize-progress"), files = [];
+    const button = q("resize-download-btn"), bar = q("resize-progress");
     button.disabled = true;
     bar.hidden = false;
     bar.max = batch.length;
     try {
         for (const [i, file] of [...batch].entries()) {
-            report(`İşleniyor: ${i + 1}/${batch.length}`);
-            files.push(await resizeOne(file, i));
+            report(`İndiriliyor: ${i + 1}/${batch.length}`);
+            const r = await resizeOne(file, i);
+            downloadBlob(r.blob, r.name);
             bar.value = i + 1;
+            await new Promise(ok => setTimeout(ok, 500));
         }
-        downloadBlob(await zip(files), "pixora-fotograflar.zip");
-        report(files.length + " fotoğraf ZIP olarak indirildi.");
+        report("İndirmeler başlatıldı. Eksik dosya varsa tarayıcının çoklu indirme iznini ver veya tek tek indir.");
     } catch (e) { report("İşlem durdu: " + e.message); }
     button.disabled = false;
     bar.hidden = true;
 };
-// Sıkıştırmasız ZIP (fotoğraflar zaten sıkıştırılmış).
-async function zip(files) {
-    const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
-    const bytes = list => new Uint8Array(list.flatMap(([v, n]) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255)));
-    const parts = [], central = [];
-    let offset = 0, centralSize = 0;
-    for (const f of files) {
-        const data = new Uint8Array(await f.blob.arrayBuffer()), name = new TextEncoder().encode(f.name);
-        let crc = ~0;
-        for (const b of data) crc = table[(crc ^ b) & 255] ^ (crc >>> 8);
-        crc = ~crc >>> 0;
-        const meta = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [crc, 4], [data.length, 4], [data.length, 4], [name.length, 2], [0, 2]];
-        parts.push(bytes([[0x04034b50, 4], ...meta]), name, data);
-        central.push(bytes([[0x02014b50, 4], [20, 2], ...meta, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]]), name);
-        offset += 30 + name.length + data.length;
-        centralSize += 46 + name.length;
-    }
-    const end = bytes([[0x06054b50, 4], [0, 4], [files.length, 2], [files.length, 2], [centralSize, 4], [offset, 4], [0, 2]]);
-    return new Blob([...parts, ...central, end], { type: "application/zip" });
-}
 
 // ---------- Projeler ----------
 let projectId = null;
@@ -113,8 +94,7 @@ saveButton.onclick = async () => {
     try {
         await request((await projectStore()).put({
             id: projectId, name: projectName.textContent.trim() || "Adsız Proje", setup: { ...setup },
-            music: music?.media.id,
-            clips: clips.map(({ media, el, video, ...settings }) => ({ ...settings, mediaId: media.id }))
+            clips: clips.map(({ media, el, thumb, ...settings }) => ({ ...settings, mediaId: media.id }))
         }));
         saveButton.textContent = "Kaydedildi";
     } catch { saveButton.textContent = "Kaydedilemedi"; }
@@ -123,21 +103,30 @@ saveButton.onclick = async () => {
 async function openProject(p) {
     document.querySelector('[data-tab="video"]').click();
     clips = [];
-    current = music = null;
+    current = null;
     time = 0;
     Object.assign(setup, p.setup);
-    let missing = 0;
+    audioCtx ||= new AudioContext();
+    let missing = 0, next = 0;
     for (const { mediaId, ...settings } of p.clips) {
         const media = mediaFiles.find(m => m.id === mediaId);
         if (!media) { missing++; continue; }
-        await addClip(media);
-        Object.assign(current, settings);
+        const c = await makeClip(media, settings);
+        if (settings.pos === undefined) { c.pos = next; next += length(c); } // eski proje
+        clips.push(c);
     }
-    const song = mediaFiles.find(m => m.id === p.music);
-    if (song) await addClip(song);
+    const song = mediaFiles.find(m => m.id === p.music); // eski proje müziği
+    if (song) {
+        const end = total();
+        for (let pos = 0; pos < end;) {
+            const c = await makeClip(song, { pos, vol: p.setup.musicVol });
+            c.end = Math.min(c.max, end - pos);
+            clips.push(c);
+            pos += length(c);
+        }
+    }
     projectId = p.id;
     projectName.textContent = p.name;
-    current = clips[0] || null;
     show();
     if (missing) status(missing + " klibin medyası silindiği için açılamadı.");
 }
@@ -171,13 +160,8 @@ async function renderLibrary(tab) {
         const card = row(m.name, [
             ["İndir", () => downloadBlob(m.file, m.name)],
             ["Sil", async () => {
-                pause();
+                removeMedia(m);
                 (await store()).delete(m.id);
-                mediaFiles = mediaFiles.filter(x => x !== m);
-                clips = clips.filter(c => c.media !== m);
-                if (!clips.includes(current)) current = null;
-                if (music?.media === m) music = null;
-                if (selectedMedia === m) selectedMedia = null;
                 renderMedia();
                 renderLibrary(tab);
             }]
