@@ -146,7 +146,7 @@
     async function decodeAudio(videoFile) {
         setStatus("Video ses parçası hazırlanıyor…");
         const { engine, api } = await getFFmpeg();
-        const extension = (videoFile.name.match(/\\.[a-z0-9]+$/i) || [".mp4"])[0].toLowerCase();
+        const extension = (videoFile.name.match(/\.[a-z0-9]+$/i) || [".mp4"])[0].toLowerCase();
         const inputName = "subtitle-input" + extension;
         const outputName = "subtitle-audio.f32";
         try {
