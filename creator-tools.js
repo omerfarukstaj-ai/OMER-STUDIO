@@ -67,8 +67,78 @@
     async function putFile(engine, api, file, name) { engine.FS("writeFile", name, await api.fetchFile(file)); }
     function removeFs(engine, names) { names.forEach(name => { try { engine.FS("unlink", name); } catch {} }); }
 
-    // REELS: 9:16 default, trim, centered crop or fit, optional title overlay.
-    let reelsFile = null, reelsUrl = null;
+    // REELS: trim, crop/fit, title, music, fades and optional Whisper subtitles.
+    let reelsFile = null, reelsUrl = null, reelsMusicFile = null, reelsTranscriberPromise = null;
+    $("reels-music").addEventListener("change", event => {
+        reelsMusicFile = event.target.files[0] || null;
+        $("reels-status").textContent = reelsMusicFile ? "Müzik seçildi: " + reelsMusicFile.name : "Müzik kaldırıldı.";
+    });
+    async function getReelsTranscriber() {
+        if (!reelsTranscriberPromise) {
+            reelsTranscriberPromise = (async () => {
+                $("reels-status").textContent = "Türkçe altyazı modeli hazırlanıyor. İlk kullanımda model indirilecek…";
+                const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
+                env.allowRemoteModels = true; env.allowLocalModels = false;
+                return pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny", {
+                    device: "wasm", dtype: "q8",
+                    progress_callback: info => {
+                        if (info.status === "progress" && Number.isFinite(info.progress))
+                            $("reels-status").textContent = "Altyazı modeli indiriliyor: %" + Math.round(info.progress);
+                    }
+                });
+            })().catch(error => { reelsTranscriberPromise = null; throw error; });
+        }
+        return reelsTranscriberPromise;
+    }
+    function srtTime(seconds) {
+        const ms = Math.max(0, Math.round(seconds * 1000));
+        const hh = Math.floor(ms / 3600000), mm = Math.floor(ms % 3600000 / 60000);
+        const ss = Math.floor(ms % 60000 / 1000), mmm = ms % 1000;
+        return [hh,mm,ss].map(n => String(n).padStart(2,"0")).join(":") + "," + String(mmm).padStart(3,"0");
+    }
+    async function transcribeForReels(file, engine, api) {
+        const ext = (file.name.match(/\.[a-z0-9]+$/i) || [".mp4"])[0].toLowerCase();
+        const input = "reels-audio-source" + ext, output = "reels-audio.f32";
+        try {
+            $("reels-status").textContent = "Videonun sesi hazırlanıyor…";
+            await putFile(engine, api, file, input);
+            await engine.run("-i", input, "-vn", "-ac", "1", "-ar", "16000", "-acodec", "pcm_f32le", "-f", "f32le", output);
+            const bytes = engine.FS("readFile", output);
+            const audio = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+            const duration = audio.length / 16000;
+            if (!audio.length) throw new Error("Videoda konuşma için ses bulunamadı.");
+            if (duration > 900) throw new Error("Otomatik altyazı için video en fazla 15 dakika olabilir.");
+            const model = await getReelsTranscriber();
+            $("reels-status").textContent = "Türkçe konuşmalar algılanıyor…";
+            const result = await model({ array: audio, sampling_rate: 16000 }, {
+                language: "turkish", task: "transcribe", return_timestamps: true,
+                chunk_length_s: 30, stride_length_s: 5
+            });
+            const chunks = (result.chunks || []).map(chunk => {
+                const stamp = chunk.timestamp || chunk.timestamps;
+                if (!Array.isArray(stamp) || !Number.isFinite(stamp[0])) return null;
+                const start = Math.max(0, stamp[0]), end = Number.isFinite(stamp[1]) ? Math.max(start + 0.1, stamp[1]) : start + 3;
+                const text = String(chunk.text || "").trim();
+                return text ? { start, end, text } : null;
+            }).filter(Boolean);
+            if (!chunks.length && result.text) chunks.push({ start: 0, end: duration, text: result.text.trim() });
+            if (!chunks.length) throw new Error("Konuşma algılanamadı.");
+            return { chunks, duration };
+        } finally {
+            removeFs(engine, [input, output]);
+        }
+    }
+    function chooseSpeechWindow(chunks, duration, length) {
+        const windowLength = Math.min(length, duration);
+        const candidates = [0, ...chunks.map(item => Math.max(0, Math.min(duration - windowLength, item.start)))];
+        let bestStart = 0, bestScore = -1;
+        candidates.forEach(start => {
+            const end = start + windowLength;
+            const score = chunks.reduce((sum, item) => sum + Math.max(0, Math.min(end, item.end) - Math.max(start, item.start)), 0);
+            if (score > bestScore) { bestScore = score; bestStart = start; }
+        });
+        return { start: bestStart, end: bestStart + windowLength };
+    }
     $("reels-input").addEventListener("change", event => {
         const file = event.target.files[0]; if (!file) return;
         if (!file.type.startsWith("video/")) { $("reels-status").textContent = "Lütfen video dosyası seç."; return; }
@@ -110,37 +180,73 @@
     }
     $("reels-create").addEventListener("click", async () => {
         if (!reelsFile) return;
-        const button = $("reels-create"), start = Math.max(0, Number($("reels-start").value) || 0), end = Number($("reels-end").value);
+        const button = $("reels-create"); let start = Math.max(0, Number($("reels-start").value) || 0), end = Number($("reels-end").value);
         if (!Number.isFinite(end) || end <= start) { $("reels-status").textContent = "Bitiş zamanı başlangıçtan büyük olmalı."; return; }
         if (end - start > 180) { $("reels-status").textContent = "İlk sürümde tek işlem en fazla 180 saniye olabilir."; return; }
         button.disabled = true; $("reels-download").hidden = true; showProgress("reels-progress", 0);
         const inputName = "reels-source" + safeName(reelsFile.name, "source"), outputName = "omer-reels.mp4", tempNames = [inputName, outputName];
+        let musicName = null, subtitleBlob = null;
         try {
             $("reels-status").textContent = "Video motoru hazırlanıyor…";
             const { engine, api } = await getFFmpeg({ progress: "reels-progress", status: "reels-status" });
             await putFile(engine, api, reelsFile, inputName);
+            if ($("reels-auto-subtitles").checked) {
+                const transcript = await transcribeForReels(reelsFile, engine, api);
+                const selected = chooseSpeechWindow(transcript.chunks, transcript.duration, Math.min(30, end - start));
+                start = selected.start; end = selected.end;
+                $("reels-start").value = start.toFixed(1); $("reels-end").value = end.toFixed(1);
+                const clipChunks = transcript.chunks.filter(item => item.end > start && item.start < end).map(item => ({
+                    start: Math.max(0, item.start - start), end: Math.min(end - start, item.end - start), text: item.text
+                }));
+                const srt = clipChunks.map((item, index) => (index + 1) + "\\n" + srtTime(item.start) + " --> " + srtTime(item.end) + "\\n" + item.text).join("\\n\\n");
+                subtitleBlob = new Blob([srt], { type: "application/x-subrip;charset=utf-8" });
+                setLink($("reels-srt-download"), subtitleBlob, "omer-reels-altyazi.srt");
+                $("reels-status").textContent = "Konuşmanın yoğun olduğu bölüm seçildi; altyazı dosyası hazır. Video hazırlanıyor…";
+            } else {
+                $("reels-srt-download").hidden = true;
+            }
             const ratio = $("reels-ratio").value;
             const dims = ratio === "1:1" ? [1080,1080] : ratio === "4:5" ? [1080,1350] : [1080,1920];
-            const w = dims[0], h = dims[1], fit = $("reels-fit").value;
+            const w = dims[0], h = dims[1], fit = $("reels-fit").value, fade = Number($("reels-fade").value) || 0;
             const scale = fit === "pad"
                 ? "scale=" + w + ":" + h + ":force_original_aspect_ratio=decrease,pad=" + w + ":" + h + ":(ow-iw)/2:(oh-ih)/2"
                 : "scale=" + w + ":" + h + ":force_original_aspect_ratio=increase,crop=" + w + ":" + h;
-            const vf = scale + ",setsar=1,fps=30", overlay = makeTitleOverlay($("reels-title").value, w, h);
-            const args = ["-ss", String(start), "-i", inputName, "-t", String(end-start)];
+            const duration = end - start;
+            const fadeVideo = fade > 0 ? ",fade=t=in:st=0:d=" + Math.min(fade,duration/2) + ",fade=t=out:st=" + Math.max(0,duration-fade) + ":d=" + Math.min(fade,duration/2) : "";
+            const vf = scale + ",setsar=1,fps=30" + fadeVideo, overlay = makeTitleOverlay($("reels-title").value, w, h);
+            const args = ["-ss", String(start), "-i", inputName, "-t", String(duration)];
+            if (reelsMusicFile) {
+                musicName = "reels-music" + safeName(reelsMusicFile.name, ".mp3");
+                await putFile(engine, api, reelsMusicFile, musicName); tempNames.push(musicName);
+                args.push("-i", musicName);
+            }
+            const filters = [];
             if (overlay) {
                 const overlayName = "reels-title.png", blob = await new Promise(resolve => overlay.toBlob(resolve, "image/png"));
                 await putFile(engine, api, new File([blob], overlayName, { type: "image/png" }), overlayName);
                 tempNames.push(overlayName);
-                args.push("-loop", "1", "-i", overlayName, "-filter_complex", "[0:v]" + vf + "[base];[base][1:v]overlay=0:0:shortest=1[v]", "-map", "[v]", "-map", "0:a?");
+                filters.push("[0:v]" + vf + "[base];[base][1:v]overlay=0:0:shortest=1[v]");
             } else args.push("-vf", vf);
-            args.push("-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", outputName);
+            if (reelsMusicFile) {
+                const musicInput = overlay ? 2 : 1;
+                filters.push("[0:a]volume=1[original];[" + musicInput + ":a]volume=" + $("reels-music-volume").value + "[music];[original][music]amix=inputs=2:duration=first:dropout_transition=2,afade=t=in:st=0:d=" + Math.min(fade || 0.01,duration/2) + "[aout]");
+            } else if (fade > 0) {
+                filters.push("[0:a]afade=t=in:st=0:d=" + Math.min(fade,duration/2) + ",afade=t=out:st=" + Math.max(0,duration-fade) + ":d=" + Math.min(fade,duration/2) + "[aout]");
+            }
+            if (filters.length) {
+                args.push("-filter_complex", filters.join(";"));
+                if (overlay) args.push("-map", "[v]");
+                if (reelsMusicFile || fade > 0) args.push("-map", "[aout]");
+            }
+            if (!reelsMusicFile && fade <= 0) args.push("-map", "0:a?");
+            args.push("-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", outputName);
             await engine.run(...args);
             const bytes = engine.FS("readFile", outputName), blobOut = new Blob([bytes], { type: "video/mp4" });
             setLink($("reels-download"), blobOut, "omer-instagram-reels.mp4");
             $("reels-status").textContent = "Reels videosu hazır. Dosya boyutu: " + (blobOut.size / 1048576).toFixed(2) + " MB.";
             removeFs(engine, tempNames); showProgress("reels-progress", 100);
         } catch (error) {
-            console.error(error); $("reels-status").textContent = error.message || "Reels videosu oluşturulamadı.";
+            console.error(error); $("reels-status").textContent = (error.message || "Reels videosu oluşturulamadı.") + (reelsMusicFile ? " Müzik eklemek için kaynak videoda ses parçası bulunmalı." : "");
             try { const { engine } = await getFFmpeg(); removeFs(engine, tempNames); } catch {}
         } finally { button.disabled = false; }
     });
