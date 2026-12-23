@@ -63,7 +63,7 @@ mediaInput.addEventListener("change", (event) => {
 // Medya listesini oluşturur.
 function renderMedia() {
 
-    totalFiles.textContent = mediaFiles.length;
+    if (totalFiles) totalFiles.textContent = mediaFiles.length;
 
     if (mediaFiles.length === 0) {
 
