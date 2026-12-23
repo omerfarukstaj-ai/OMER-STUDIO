@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>PIXORA STUDIO</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="app">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="logo">
+                <div class="logo-icon">P</div>
+                <span>PIXORA <b>STUDIO</b></span>
+            </div>
+
+            <div class="sidebar-section">
+                <span class="section-title">WORKSPACE</span>
+
+                <button class="menu-item active" data-tab="editor">
+                    <span>◫</span> Editör
+                </button>
+
+                <button class="menu-item" data-tab="media">
+                    <span>▧</span> Medyalarım
+                </button>
+
+                <button class="menu-item" data-tab="projects">
+                    <span>▤</span> Projelerim
+                </button>
+            </div>
+
+            <div class="sidebar-bottom">
+                <span class="online-dot"></span>
+                Yerel çalışma alanı
+                <small>PIXORA STUDIO v1.0</small>
+            </div>
+
+        </aside>
+
+        <!-- MAIN AREA -->
+        <main class="main">
+
+            <header class="topbar">
+                <div class="project-name">
+                    <span>Proje adı:</span>
+                    <strong>Adsız Proje</strong>
+                </div>
+
+                <div class="topbar-actions">
+                    <button class="secondary-btn">Kaydet</button>
+                    <button class="export-btn">Dışa Aktar</button>
+                </div>
+            </header>
+
+            <!-- EDITOR -->
+            <section class="editor">
+
+                <div class="media-panel">
+                    <div class="panel-heading">
+                        <h3>Medya</h3>
+                        <button id="upload-btn">+ Ekle</button>
+                    </div>
+
+                    <input
+                        type="file"
+                        id="media-input"
+                        accept="image/*,video/*"
+                        multiple
+                        hidden
+                    >
+
+                    <div id="media-list" class="media-list">
+                        <div class="empty-media">
+                            <span>▧</span>
+                            <p>Henüz medya eklenmedi.</p>
+                            <small>Fotoğraf veya video yükle.</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="preview-panel">
+
+                    <div class="preview-toolbar">
+                        <span>ÖNİZLEME</span>
+                        <span>16:9</span>
+                    </div>
+
+                    <div class="preview-area" id="preview-area">
+                        <div class="preview-placeholder">
+                            <div class="preview-icon">P</div>
+                            <h2>PIXORA STUDIO</h2>
+                            <p>Düzenlemeye başlamak için medya ekle.</p>
+                        </div>
+                    </div>
+
+                    <div class="playback-controls">
+                        <button id="play-btn">▶</button>
+                        <span id="current-time">00:00</span>
+                        <span>/</span>
+                        <span id="duration">00:00</span>
+                    </div>
+
+                </div>
+
+                <div class="properties-panel">
+                    <div class="panel-heading">
+                        <h3>Özellikler</h3>
+                    </div>
+
+                    <div id="properties-content">
+                        <div class="empty-properties">
+                            Bir medya seçtiğinde<br>
+                            düzenleme araçları burada görünecek.
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- TIMELINE -->
+            <section class="timeline-panel">
+
+                <div class="timeline-header">
+                    <h3>Zaman Çizelgesi</h3>
+                    <span>00:00:00</span>
+                </div>
+
+                <div class="timeline-content">
+
+                    <div class="timeline-labels">
+                        <div>VIDEO</div>
+                        <div>AUDIO</div>
+                    </div>
+
+                    <div class="timeline-tracks">
+                        <div class="track" id="video-track">
+                            <span class="track-empty">Videolarını buraya ekle</span>
+                        </div>
+
+                        <div class="track" id="audio-track">
+                            <span class="track-empty">Seslerini buraya ekle</span>
+                        </div>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="app.js"></script>
+
+</body>
+</html>
