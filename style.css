@@ -692,3 +692,43 @@ figure button { background: #1d1d25; color: #fff; border: 1px solid var(--border
 .subtitle-row button{height:32px;background:transparent;border:1px solid var(--border);border-radius:5px;color:#ff7b86;cursor:pointer}
 .subtitle-hint,.subtitle-note{margin-top:12px;color:var(--muted);font-size:10px;line-height:1.6}
 @media(max-width:760px){.subtitle-actions,.subtitle-results-head{align-items:stretch;flex-direction:column}.subtitle-actions button{width:100%}.subtitle-row{grid-template-columns:1fr 1fr 34px}.subtitle-row textarea{grid-column:1/3;grid-row:2}.subtitle-row button{grid-column:3;grid-row:1}}
+
+
+/* REELS AND VIDEO CREATOR TOOLS */
+.creator-page{padding-bottom:34px}
+.creator-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;max-width:1200px;margin:22px auto}
+.creator-card{padding:20px;background:var(--panel);border:1px solid var(--border);border-radius:12px;min-width:0}
+.creator-drop{min-height:140px;border:1px dashed #62558f;border-radius:10px;background:rgba(139,117,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;cursor:pointer;padding:18px;margin-bottom:14px}
+.creator-drop strong{font-size:14px}.creator-drop small{font-size:11px;color:var(--muted)}
+.creator-drop span{padding:9px 16px;border-radius:6px;background:var(--accent);color:white;font-size:11px}
+.creator-drop.compact{min-height:100px}
+.creator-video{width:100%;max-height:390px;background:#08090c;border-radius:8px;margin-bottom:14px}
+.creator-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.creator-fields label,.creator-field{display:grid;gap:7px;color:var(--muted);font-size:11px}
+.creator-fields input,.creator-fields select,.creator-field select{width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--panel-light);color:var(--text);font:inherit}
+.creator-wide{grid-column:1/-1}
+.creator-actions{margin-top:16px}
+.creator-actions button,.creator-card>.export-btn{min-height:40px;padding:0 18px;border-radius:7px}
+.creator-status,.creator-note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:12px;overflow-wrap:anywhere}
+.creator-download{display:inline-block;margin-top:12px;padding:10px 14px;border-radius:7px;background:rgba(139,117,255,.15);color:var(--text);font-size:12px;text-decoration:none}
+.creator-side{padding:18px;background:var(--panel);border:1px solid var(--border);border-radius:12px}
+.creator-phone{max-width:170px;aspect-ratio:9/16;margin:0 auto 18px;padding:7px;border-radius:24px;background:#08090c;border:1px solid #555}
+.creator-phone-screen{height:100%;border-radius:18px;background:linear-gradient(160deg,#28223d,#11131c);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:18px 8px;color:#fff;font-size:10px}
+.creator-side h3,.creator-card h3{font-size:14px;margin-bottom:10px}
+.creator-side ul{padding-left:18px;color:var(--muted);font-size:11px;line-height:2}
+.creator-side p,.creator-card>p{font-size:11px;color:var(--muted);line-height:1.6}
+.video-tool-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:1250px;margin:22px auto}
+.video-tool-grid .creator-card{display:flex;flex-direction:column;align-items:stretch}
+.video-tool-grid .creator-card .creator-status{margin-top:auto;padding-top:10px}
+.video-tool-grid .creator-card .creator-field{margin:10px 0}
+.video-tool-grid .creator-card>.export-btn{margin-top:14px}
+.creator-field{margin:12px 0}
+.background-card{max-width:1000px;margin:22px auto}
+.background-preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.background-preview-grid>div{min-height:220px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel-light);text-align:center}
+.background-preview-grid h3{font-size:12px;margin-bottom:12px}
+.background-preview-grid img{max-width:100%;max-height:380px;object-fit:contain}
+.background-preview-grid p{font-size:11px;color:var(--muted);padding:60px 0}
+.creator-card progress{display:block;width:100%;margin-top:14px;accent-color:var(--accent)}
+@media(max-width:900px){.creator-layout{grid-template-columns:1fr}.creator-side{display:none}.video-tool-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.video-tool-grid,.background-preview-grid{grid-template-columns:1fr}.creator-fields{grid-template-columns:1fr}.creator-wide{grid-column:auto}}
